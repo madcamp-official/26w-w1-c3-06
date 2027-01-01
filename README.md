@@ -12,35 +12,55 @@
 
 | 이름 | 학교 | GitHub | 역할 |
 |---|---|---|---|
-| 팀원 1 |  |  |  |
-| 팀원 2 |  |  |  |
+| 이수빈 | 이화여자대학교 | sarasoobin | 기획 |
+| 이정우 | GIST | crown-3 | 디자인 |
 
 ---
 
 ## 기획안
 
-- **주제:** 누가 배우가 될 상인가
-- **목적:** 3~4명이 같은 대사를 서로 다른 감정으로 연기하고, 녹화한 장면을 함께 보며 결과를 비교하는 파티 게임입니다.
-- **핵심 기능:**
-  - 대사 20개와 감정 58개 중 한 판에 사용할 대사와 서로 다른 감정 네 개를 뽑습니다.
-  - 배우마다 5초씩 자동으로 녹화합니다. 라운드가 끝나면 영상과 점수를 함께 보여 주고, 네 라운드를 마치면 종합 1위와 최고의 연기를 공개합니다.
-  - 이 브라우저에 저장한 기록을 리더보드에서 조회하고, 상세 화면에서 장면을 재생하거나 게임 한 판 전체를 지울 수 있습니다.
-  -
-- **예상 사용자:**
-- **팀원별 역할:**
+### 누가 배우가 될 상인가?
 
+- **주제:** 같은 대사를 네 가지 감정으로 연기하고, AI가 매긴 점수로 겨루는 웹 파티 게임
+- **목적:** 릴스에서 유행한 '한 대사를 여러 감정으로 말하기' 챌린지에 점수와 순위를 더해, 회식이나 모임에서 컴퓨터 한 대로 바로 즐길 수 있게 한다.
+- **핵심 기능:**
+  - **대사·감정 뽑기:** 슬롯머신으로 대사 1개와 감정 4개를 결정
+  - **자동 진행과 녹화:** 순서 안내부터 5초 녹화까지 버튼 없이 진행
+  - **AI 채점:** 표정과 목소리를 함께 분석해 점수와 한줄평 제공
+  - **결과 발표:** 라운드마다 영상과 등수를 공개하고, 마지막에 종합 1위와 최고의 연기 발표
+  - **리더보드:** 이 컴퓨터의 기록과 전체 사용자의 기록을 점수순으로 비교
+- **예상 사용자:** 친구, 동아리, 팀처럼 한자리에 모인 3~4명의 그룹
+- **팀원별 역할:** 이수빈(기획), 이정우(디자인)
+<!-- TODO: 개발 담당 나누기 -->
+
+### 게임 규칙
+
+1. 참가자 모두 녹화·AI 분석·저장·공개에 동의하고, 배우 3~4명의 이름을 입력한다.
+2. 슬롯머신을 돌려 대사 1개와 감정 4개를 뽑는다. 5초 동안 준비하면 게임이 자동으로 시작된다.
+3. 감정 하나가 한 라운드이며, 모두 4라운드를 진행한다.
+4. 라운드마다 한 명씩 5초간 연기한다. 다음 배우와 자리를 바꾸는 시간은 2초다.
+5. 라운드가 바뀌면 연기 순서가 한 명씩 밀린다.
+6. 라운드가 끝날 때마다 모든 배우의 영상, 점수, 등수를 함께 공개한다.
+
+| 채점 항목 | 배점 | 보는 것 |
+|---|---|---|
+| 표정 | 50 | 제시 감정이 얼굴에 드러나는 정도 |
+| 목소리 | 30 | 떨림, 억양, 세기, 속도 |
+| 종합 연기력 | 20 | 표정과 목소리의 어울림, 몰입도 |
+
+연기 한 번은 100점 만점이고, 종합 점수는 감정 4개의 점수를 더한 400점 만점이다. 한 게임에서 종합 점수가 같으면 라운드 1위를 더 많이 한 배우가 앞선다.
 
 ### 개발 일정
 
 | 날짜 | 목표 |
 |---|---|
-| Day 1 |  |
-| Day 2 |  |
-| Day 3 |  |
-| Day 4 |  |
-| Day 5 |  |
-| Day 6 |  |
-| Day 7 |  |
+| Day 1 | 화면 설계, DB 구조, AI 채점 테스트 |
+| Day 2 | 이용 동의, 게임 설정, 카메라 확인, 대사·감정 뽑기 |
+| Day 3 | 라운드 진행, 자동 녹화, 영상 업로드 |
+| Day 4 | AI 채점 연결, 라운드 리뷰 |
+| Day 5 | 배우별 연기 결과, 종합 1위, 최고의 연기, 게임 저장 |
+| Day 6 | 리더보드, 기록 상세, 배포 |
+| Day 7 | 실제 플레이 테스트, 수정, 발표 준비 |
 
 ---
 
@@ -48,69 +68,264 @@
 
 | 기능 | 설명 | 우선순위 |
 |---|---|---|
-| 참가자 설정과 장치 확인 | 배우 3~4명의 이름을 입력하고 카메라와 마이크 상태를 확인합니다. | 필수 |
-| 대사와 감정 뽑기 | 대사 하나와 함께 나오면 안 되는 조합을 제외한 감정 네 개를 뽑습니다. | 필수 |
-| 촬영과 결과 공개 | 네 라운드에서 순서를 바꾸어 촬영하고, 라운드별 순위와 최종 결과를 보여 줍니다. | 필수 |
-| 기록 조회와 삭제 | IndexedDB에 저장한 기록과 영상을 조회하고 게임 단위로 삭제합니다. | 필수 |
+| 이용 동의 | 녹화·AI 분석·저장·공개 내용을 읽고 체크해야 진행된다. 새로고침하면 다시 묻는다 | 필수 |
+| 게임 설정 | 인원수 3~4명을 정하고 배우 이름을 입력한다 | 필수 |
+| 카메라 확인 | 카메라와 마이크가 잘 잡히는지 확인한다. 차단되면 허용 방법을 안내한다 | 필수 |
+| 대사·감정 뽑기 | 슬롯머신으로 대사 54개, 감정 46개 중 대사 1개와 서로 다른 감정 4개를 뽑는다 | 필수 |
+| 반복 방지 | 한 번 나온 대사와 감정은 목록을 모두 쓸 때까지 다시 나오지 않는다 | 필수 |
+| 연기 순서 | 라운드 시작 전에 감정과 순서를 3초간 보여주고, 라운드마다 순서를 한 명씩 민다 | 필수 |
+| 자동 녹화 | 버튼 없이 한 명당 5초씩 영상과 음성을 녹화하고, 2초 뒤 다음 배우로 넘어간다 | 필수 |
+| AI 채점 | 다른 배우가 연기하는 동안 표정 50, 목소리 30, 종합 연기력 20으로 채점하고 한줄평을 쓴다 | 필수 |
+| 라운드 리뷰 | 모든 배우의 영상을 동시에 재생하며 점수와 등수를 5초간 보여준다 | 필수 |
+| 배우별 연기 결과 | 배우마다 감정 4개의 점수, AI 한줄평, 종합 점수를 보여준다 | 필수 |
+| 종합 1위 | 우승자와 전체 순위를 발표한다 | 필수 |
+| 최고의 연기 | 점수가 가장 높은 연기 영상을 반복 재생한다 | 필수 |
+| 한 번 더 하기 | 이름을 다시 입력하지 않고 새 대사와 감정으로 시작한다 | 필수 |
+| 게임 저장 | 4라운드를 모두 마치면 점수와 영상을 자동으로 저장한다 | 필수 |
+| 리더보드 | 이 컴퓨터와 전체 탭에서 기록을 종합 점수순으로 본다 | 필수 |
+| 기록 상세 | 이 컴퓨터에서 한 게임의 점수, 한줄평, 영상을 다시 본다 | 필수 |
+| 기록 삭제 | 한 번 더 확인한 뒤 게임 한 판의 기록과 영상을 모두 지운다 | 필수 |
+| 감정 섞어 뽑기 | 비슷한 감정이 한 게임에 같이 나오지 않게 섞는다 | 선택 |
+| 실시간 표정 효과 | 연기하는 동안 표정에 반응하는 화면 효과를 보여준다 | 선택 |
+| 칭호 | 오늘의 주연상, 갸루 장인, 발연기상 같은 칭호를 준다 | 선택 |
+| 결과 공유 | 결과 화면을 다른 사람에게 공유한다 | 선택 |
 
 ---
 
 ## IA 및 화면 설계서
 
+페이지는 12개이며 1280×832 가로 화면을 기준으로 한다.
+
 ### 서비스 구조 (IA)
 
-<!-- Figma 링크 또는 이미지 첨부 -->
+![페이지 이동 흐름](docs/images/00-flow.png)
+
+라운드 진행과 라운드 리뷰는 감정이 바뀔 때마다 반복되어 모두 4라운드를 진행한다.
 
 ### 페이지별 화면 설계
 
 | 페이지 | 주요 UI 요소 | 사용자 행동 | 비고 |
 |---|---|---|---|
-| 메인 |  |  |  |
-|  |  |  |  |
-|  |  |  |  |
+| 메인 | 3D 게임 제목, 게임 시작, 리더보드 | 새로 게임을 할지, 지난 기록을 볼지 고른다 | `/`<br>Figma: [01](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-15) |
+| 이용 동의 | 녹화·AI 분석·저장·공개 설명, 동의 체크박스 | 설명을 읽고 체크한 뒤 다음을 누른다 | 메인 위의 창<br>Figma: [01-1](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=46-4501), [01-2](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=46-4756) |
+| 게임 설정 | 인원수, 배우 이름 칸 | 인원수를 정하고 이름을 입력한다 | 메인 위의 창<br>Figma: [02](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-70), [E1](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-476) |
+| 카메라 확인 | 카메라 미리보기, 마이크 입력 크기 | 모두 화면에 들어오고 소리가 잡히는지 확인한다 | `/setup/camera`<br>Figma: [03](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-157), [E2](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-559) |
+| 대사·감정 뽑기 | 슬롯머신, 5초 카운트다운 | 돌리기를 누르고 결과를 보며 준비한다 | `/play/draw`<br>Figma: [04](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-231), [07](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-421) |
+| 라운드 진행 | 대사, 감정, 카메라, 연기 순서, 남은 시간 | 5초간 연기하고 2초 안에 자리를 바꾼다 | `/play/round`, 버튼 없음<br>Figma: [08](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-377), [11](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-552), [13](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-746), [18](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1006), [E3](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1264) |
+| 라운드 리뷰 | 모든 배우의 영상, 점수, 등수 | 영상을 함께 보며 점수를 확인한다 | `/play/review`, 5초 뒤 자동 이동<br>Figma: [12](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-646), [E4](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1338) |
+| 배우별 연기 결과 | 배우별 카드, 감정별 점수, AI 한줄평, 종합 점수 | 배우마다 점수와 이유를 확인한다 | `/result`<br>Figma: [19](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1094) |
+| 종합 1위 | 우승자 영상, 종합 점수, 나머지 순위 | 우승자와 전체 순위를 확인한다 | `/result/winner`<br>Figma: [20](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1176), [E5](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1419) |
+| 최고의 연기 | 최고 점수 영상, 대사, 배우, 점수 | 영상을 보고 한 판 더 할지 고른다 | `/result/best`<br>Figma: [21](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1229) |
+| 리더보드 | 이 컴퓨터·전체 탭, 1~3위 시상대, 순위 목록 | 함께한 사람들, 전체 사용자와 순위를 비교한다 | `/leaderboard`<br>Figma: [22](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=42-3070), [22-1](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=46-5021), [25](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=42-3640) |
+| 기록 상세 | 대사, 날짜, 배우 카드, 연기 영상, 삭제 | 지난 점수와 영상을 보거나 지운다 | `/leaderboard/[id]`, 이 컴퓨터의 기록만<br>Figma: [23](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=42-3444), [24](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=42-3560) |
+
+<details>
+<summary>와이어프레임 보기</summary>
+
+배치를 보여주는 약식 그림이다. 그림 속 이름, 점수, 날짜는 모두 예시다.
+
+**1. 메인**
+
+![메인 화면](docs/images/01-main.png)
+
+**2. 이용 동의**
+
+![이용 동의 화면](docs/images/02-consent.png)
+
+**3. 게임 설정**
+
+![게임 설정 화면](docs/images/03-setup.png)
+
+**4. 카메라 확인**
+
+![카메라 확인 화면](docs/images/04-camera.png)
+
+**5. 대사·감정 뽑기**
+
+![대사·감정 뽑기 화면](docs/images/05-draw-before.png)
+
+![대사·감정 뽑기 화면](docs/images/05-draw-after.png)
+
+**6. 라운드 진행**
+
+![라운드 진행 화면](docs/images/06-round-intro.png)
+
+![라운드 진행 화면](docs/images/06-round-record.png)
+
+**7. 라운드 리뷰**
+
+![라운드 리뷰 화면](docs/images/07-review.png)
+
+**8. 배우별 연기 결과**
+
+![배우별 연기 결과 화면](docs/images/08-actor-result.png)
+
+**9. 종합 1위**
+
+![종합 1위 화면](docs/images/09-winner.png)
+
+**10. 최고의 연기**
+
+![최고의 연기 화면](docs/images/10-best.png)
+
+**11. 리더보드**
+
+![리더보드 화면](docs/images/11-leaderboard.png)
+
+**12. 기록 상세**
+
+![기록 상세 화면](docs/images/12-record-detail.png)
+
+</details>
 
 ---
 
 ## DB 스키마
 
-<!-- ERD 이미지 또는 테이블 정의 -->
+```mermaid
+erDiagram
+    games ||--|{ players : "참가"
+    players ||--o{ performances : "연기"
+
+    games {
+        uuid id PK
+        uuid client_id
+        text line
+        text_array emotions
+        text status
+        timestamptz created_at
+        timestamptz completed_at
+    }
+    players {
+        uuid id PK
+        uuid game_id FK
+        text name
+        int total_score
+        int final_rank
+    }
+    performances {
+        uuid id PK
+        uuid player_id FK
+        int round_no
+        int play_order
+        int face_score
+        int voice_score
+        int acting_score
+        int score
+        text comment
+        text video_path
+        text status
+    }
+```
 
 ### 테이블 목록
 
 | 테이블명 | 설명 |
 |---|---|
-|  |  |
-|  |  |
+| `games` | 게임 한 판. 대사, 감정 4개, 진행 상태, 게임을 한 컴퓨터의 번호 |
+| `players` | 게임에 참가한 배우와 종합 점수. 리더보드의 기록 하나가 이 테이블의 한 줄 |
+| `performances` | 연기 한 번의 항목별 점수, AI 한줄평, 영상 위치 |
+
+대사 54개와 감정 46개는 바뀔 일이 적어 DB 대신 코드에 목록으로 둔다. 영상 파일은 Supabase Storage의 비공개 저장소에 두고 DB에는 위치만 남긴다.
+
+### 데이터 공개 범위
+
+| 데이터 | 저장 위치 | 볼 수 있는 사람 |
+|---|---|---|
+| 배우 이름, 점수, 대사, 날짜 | 서버 | 모든 사용자 |
+| 연기 영상, AI 한줄평 | 서버 | 그 게임을 한 컴퓨터의 사용자 |
+| 컴퓨터를 구분하는 번호 | 브라우저와 서버 | 공개하지 않음 |
+| 동의 여부 | 페이지의 메모리 | 공개하지 않음 |
+
+<!-- TODO: 서버에 저장한 영상을 언제까지 보관할지 정하기 -->
 
 ### 주요 테이블 스키마
 
 ```sql
--- 예시
-CREATE TABLE users (
-  id INT PRIMARY KEY AUTO_INCREMENT,
-  ...
+-- PostgreSQL (Supabase)
+CREATE TABLE games (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id    UUID NOT NULL,                  -- 컴퓨터 번호. API 응답에 넣지 않는다
+  line         TEXT NOT NULL,
+  emotions     TEXT[] NOT NULL CHECK (cardinality(emotions) = 4),  -- 1~4라운드 순서
+  status       TEXT NOT NULL DEFAULT 'playing'
+               CHECK (status IN ('playing', 'completed')),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  completed_at TIMESTAMPTZ                     -- 4라운드를 모두 마친 시각
 );
+
+CREATE TABLE players (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  game_id     UUID NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL CHECK (name <> ''),
+  total_score INT CHECK (total_score BETWEEN 0 AND 400),  -- 게임이 끝나면 저장
+  final_rank  INT CHECK (final_rank BETWEEN 1 AND 4),
+  UNIQUE (game_id, name)
+);
+
+CREATE TABLE performances (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  player_id    UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  round_no     INT NOT NULL CHECK (round_no BETWEEN 1 AND 4),
+  play_order   INT NOT NULL CHECK (play_order BETWEEN 1 AND 4),
+  face_score   INT CHECK (face_score BETWEEN 0 AND 50),
+  voice_score  INT CHECK (voice_score BETWEEN 0 AND 30),
+  acting_score INT CHECK (acting_score BETWEEN 0 AND 20),
+  score        INT GENERATED ALWAYS AS (face_score + voice_score + acting_score) STORED,
+  comment      TEXT,                           -- AI 한줄평
+  video_path   TEXT,
+  status       TEXT NOT NULL DEFAULT 'pending'
+               CHECK (status IN ('pending', 'scored', 'failed')),
+  UNIQUE (player_id, round_no)
+);
+
+CREATE INDEX idx_games_client ON games (client_id);
+CREATE INDEX idx_players_score ON players (total_score DESC);
+
+-- 브라우저에서 테이블에 직접 접근하지 못하게 막고, 서버 API로만 읽고 쓴다
+ALTER TABLE games ENABLE ROW LEVEL SECURITY;
+ALTER TABLE players ENABLE ROW LEVEL SECURITY;
+ALTER TABLE performances ENABLE ROW LEVEL SECURITY;
 ```
 
 ---
 
 ## API 문서
 
+로그인은 없다. 처음 접속할 때 만든 임의의 컴퓨터 번호를 브라우저에 저장하고, 요청할 때 `X-Client-Id` 헤더로 보낸다. 서버는 이 번호가 게임을 만든 컴퓨터와 같은지 확인한다.
+
 | Method | Endpoint | 설명 | 요청 | 응답 | 인증 |
 |---|---|---|---|---|---|
-| GET |  |  |  |  |  |
-| POST |  |  |  |  |  |
-| PUT |  |  |  |  |  |
-| DELETE |  |  |  |  |  |
+| POST | `/api/games` | 게임 시작 | `{ names, line, emotions }` | `{ gameId, players: [{ id, name }] }` | 컴퓨터 번호 |
+| POST | `/api/performances` | 연기 기록을 만들고 영상 업로드 주소 받기 | `{ playerId, roundNo, playOrder }` | `{ performanceId, uploadUrl }` | 컴퓨터 번호 |
+| POST | `/api/performances/[id]/score` | 올라간 영상을 AI로 채점. 실패하면 다시 호출 | 없음 | `{ face, voice, acting, score, comment }` | 컴퓨터 번호 |
+| POST | `/api/games/[id]/complete` | 종합 점수와 순위를 계산하고 게임 저장 | 없음 | 기록 상세와 같음 | 컴퓨터 번호 |
+| GET | `/api/leaderboard?scope=mine` | 이 컴퓨터의 기록 | 없음 | `[{ rank, gameId, name, line, date, totalScore, bestVideoUrl }]` | 컴퓨터 번호 |
+| GET | `/api/leaderboard?scope=all` | 전체 사용자의 기록 | 없음 | `[{ rank, name, line, date, totalScore, bestEmotion }]` | 없음 |
+| GET | `/api/games/[id]` | 기록 상세 | 없음 | `{ id, line, emotions, date, players: [{ name, totalScore, rank, performances: [{ roundNo, score, comment, videoUrl }] }] }` | 컴퓨터 번호 |
+| DELETE | `/api/games/[id]` | 게임 한 판의 기록과 영상 삭제 | 없음 | `204 No Content` | 컴퓨터 번호 |
+
+리더보드는 종합 점수가 높은 순이며, 점수가 같으면 먼저 세운 기록을 위에 둔다.
+
+**연기 한 번의 처리 순서**
+
+1. 브라우저에서 5초를 녹화한다.
+2. `POST /api/performances`로 업로드 주소를 받아 영상을 Supabase Storage에 바로 올린다.
+3. `POST /api/performances/[id]/score`를 호출하면 서버가 영상과 채점 기준을 Gemini에 보내고 점수와 한줄평을 저장한다.
+4. 4라운드의 채점이 모두 끝나면 `POST /api/games/[id]/complete`로 종합 순위를 확정한다.
 
 ---
 
 ## 배포 결과물
 
-- **서비스 URL:**
+- **서비스 URL:** <!-- TODO: 배포 후 작성 -->
 - **시연 영상:** (선택)
 
-### 폴더 구조
+### 현재 프론트엔드
+
+아래 기획안과 서버 실행 방법은 팀의 목표 설계를 설명합니다. 현재 구현은 Vite 기반의 로컬 플레이 버전입니다. 대사 20개와 감정 58개를 사용하며, 한 판에서 함께 나오면 안 되는 감정 조합을 제외합니다. 총점이 같으면 공동 등수를 표시합니다.
+
+#### 폴더 구조
 
 - `frontend/`에 React 앱과 검증 명령을 둡니다.
 - `frontend/src/game/`은 뽑기 데이터, 게임 상태 기계, 순위를 관리합니다.
@@ -120,7 +335,7 @@ CREATE TABLE users (
 - `frontend/public/design/`에는 Figma에서 내려받은 감정 아이콘과 벡터를 둡니다.
 - `backend/`는 백엔드를 도입할 때 추가합니다.
 
-### 프론트엔드 실행 방법
+#### 프론트엔드 실행 방법
 
 Node.js 22.3.0과 npm 10.8.1을 사용합니다.
 
@@ -139,11 +354,11 @@ npm run lint
 npm run build
 ```
 
-### 환경변수
+#### 프론트엔드 환경변수
 
 현재 프론트엔드에 필요한 환경변수는 없습니다. [환경변수 예시](frontend/.env.example)를 참고하세요.
 
-### 기술 스택
+#### 현재 프론트엔드 기술 스택
 
 | 분류 | 사용 기술 |
 |---|---|
@@ -154,6 +369,39 @@ npm run build
 | 기타 | MediaRecorder, Web Audio API, Vitest, ESLint |
 
 현재 `mockScoringService`는 영상을 분석하지 않는 임시 구현입니다. 1~3초 후 임의 점수와 정해진 한줄평을 반환하며 외부 API를 호출하지 않습니다. 리더보드의 '전체' 탭은 같은 로컬 기록에서 이름, 점수, 대사, 날짜와 시상대용 감정 아이콘을 표시합니다.
+
+### 실행 방법
+
+```bash
+# 환경 설정
+cp .env.example .env
+
+# 의존성 설치
+npm install
+
+# 실행
+npm run dev
+```
+
+`.env`에 필요한 값
+
+| 변수 | 설명 |
+|---|---|
+| `GEMINI_API_KEY` | Gemini API 키. 서버에서만 사용 |
+| `SUPABASE_URL` | Supabase 프로젝트 주소 |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase 서버용 키. 서버에서만 사용 |
+
+`.env`는 GitHub에 올리지 않는다.
+
+### 기술 스택
+
+| 분류 | 사용 기술 |
+|---|---|
+| Frontend | Next.js (React, TypeScript), MediaRecorder API |
+| Backend | Next.js Route Handlers |
+| Database | Supabase (PostgreSQL, Storage) |
+| Deployment | Vercel |
+| 기타 | Gemini API (표정·목소리 채점) |
 
 ---
 
@@ -181,11 +429,11 @@ npm run build
 
 ### 팀원별 소감
 
-**팀원 1:**
+**이수빈:**
 
 > 
 
-**팀원 2:**
+**이정우:**
 
 > 
 
