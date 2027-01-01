@@ -1,4 +1,4 @@
-import { type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { emotionIcon, type Emotion } from '../game/emotions'
 import { currentActor, duration, orderForRound, roundScenes, type Actor, type Game } from '../game/machine'
 import { rank, sceneScore } from '../game/results'
@@ -24,10 +24,44 @@ function Order({ actors, turn, phase }: {
 }
 
 function RoundHeader({ line, emotions, round }: { line: string; emotions: readonly Emotion[]; round: number }) {
-  const lineSize = line.length > 19 ? 32 : line.length > 13 ? 40 : 52
+  const slot = useRef<HTMLDivElement>(null)
+  const title = useRef<HTMLHeadingElement>(null)
+
+  useLayoutEffect(() => {
+    const available = slot.current
+    const heading = title.current
+    if (!available || !heading) return
+
+    const fit = () => {
+      let min = 1
+      let max = 52
+      while (min < max) {
+        const size = Math.ceil((min + max) / 2)
+        heading.style.fontSize = `${size}px`
+        if (heading.scrollHeight <= available.clientHeight && heading.scrollWidth <= available.clientWidth) {
+          min = size
+        } else {
+          max = size - 1
+        }
+      }
+      heading.style.fontSize = `${min}px`
+    }
+
+    fit()
+    const resize = new ResizeObserver(fit)
+    resize.observe(available)
+    document.fonts.addEventListener('loadingdone', fit)
+    return () => {
+      resize.disconnect()
+      document.fonts.removeEventListener('loadingdone', fit)
+    }
+  }, [line])
+
   return (
     <header className={styles.header}>
-      <h1 style={{ fontSize: lineSize }}>{line}</h1>
+      <div className={styles.dialogueSlot} ref={slot}>
+        <h1 ref={title}>{line}</h1>
+      </div>
       <ol aria-label="감정 진행">
         {emotions.map((emotion, index) => (
           <li key={emotion.id} data-done={index < round} aria-current={index === round ? 'step' : undefined} style={index === round
