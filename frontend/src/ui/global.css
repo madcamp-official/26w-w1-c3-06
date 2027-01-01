@@ -1,0 +1,41 @@
+@import '@fontsource-variable/noto-sans-kr';
+
+:root {
+  font-family: 'Noto Sans KR Variable', sans-serif;
+  font-synthesis: none;
+  color: #fff;
+  background: #35108a;
+  --night: #1e0a52;
+  --violet: #5a22c8;
+  --stage-shadow: #35108a;
+  --raised: #7443da;
+  --white: #fff;
+  --input: #f1ecff;
+  --lilac: #e9e1ff;
+  --lilac-deep: #bfacf2;
+  --muted: #6a5e8e;
+  --on-stage-muted: #dcd2f7;
+  --scrim: #1e0a52a3;
+  --small-radius: 12px;
+  --large-radius: 20px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; margin: 0; }
+body { overflow: hidden; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+a { color: inherit; }
+h1, h2, h3, p { margin: 0; }
+img { display: block; }
+:focus-visible { outline: 3px solid #f4a912; outline-offset: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
