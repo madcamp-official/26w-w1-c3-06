@@ -13,7 +13,7 @@ export function ActorCard({ result, place, playable = false }: { result: ActorRe
     <article className={styles.card}>
       <header>
         <div className={styles.actor}>
-          <div className={styles.avatar}><SceneVideo scene={result.best} /></div>
+          <div className={styles.avatar}><SceneVideo label={`${result.actor.name}의 대표 장면`} scene={result.best} /></div>
           <h2>{result.actor.name}</h2>
         </div>
         <div className={styles.total}>
@@ -27,10 +27,10 @@ export function ActorCard({ result, place, playable = false }: { result: ActorRe
             <div className={styles.clip}>
               {playable && scene.video && active !== scene.round ? (
                 <button className={styles.clipButton} type="button" onClick={() => setActive(scene.round)} aria-label={`${result.actor.name} ${scene.emotion.name} 영상 재생`}>
-                  <SceneVideo scene={scene} />
+                  <SceneVideo label={`${result.actor.name}의 ${scene.emotion.name} 연기`} scene={scene} />
                   <span aria-hidden="true">▶</span>
                 </button>
-              ) : <SceneVideo scene={scene} play={active === scene.round} controls={active === scene.round} muted={active !== scene.round} />}
+              ) : <SceneVideo label={`${result.actor.name}의 ${scene.emotion.name} 연기`} scene={scene} play={active === scene.round} controls={active === scene.round} muted={active !== scene.round} />}
             </div>
             <div className={styles.feedback}>
               <div>

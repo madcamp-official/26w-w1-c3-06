@@ -63,7 +63,7 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
               const body = (
                 <>
                   <div className={styles.podiumVideo}>
-                    {local ? <SceneVideo scene={local.actorResult.best} /> : <img src={emotionIcon(item.emotion)} alt={item.emotion.name} />}
+                    {local ? <SceneVideo label={`${item.name}의 최고점 영상`} scene={local.actorResult.best} /> : <img src={emotionIcon(item.emotion)} alt={item.emotion.name} />}
                   </div>
                   <div className={styles.podiumMeta}>
                     <img src={stageAsset(`podium-${place}`)} alt="" />

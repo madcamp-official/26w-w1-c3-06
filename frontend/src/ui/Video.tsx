@@ -14,7 +14,8 @@ export function CameraVideo({ stream }: { stream: MediaStream | null }) {
   return <video ref={video} className={styles.mirrored} autoPlay muted playsInline aria-label="카메라 미리보기" />
 }
 
-export function SceneVideo({ scene, play = false, controls = false, muted = true, mirror = !controls }: {
+export function SceneVideo({ label, scene, play = false, controls = false, muted = true, mirror = !controls }: {
+  label: string
   scene?: Scene
   play?: boolean
   controls?: boolean
@@ -49,13 +50,13 @@ export function SceneVideo({ scene, play = false, controls = false, muted = true
     }
   }, [blob, play, muted, controls])
 
-  if (!blob) return <div className={styles.placeholder} aria-label="녹화 영상 없음" />
+  if (!blob) return <div className={styles.placeholder} role="img" aria-label={`${label} 없음`} />
   return (
     <div className={styles.player}>
       <video
         ref={video} className={mirror ? styles.mirrored : undefined}
         muted={muted} playsInline loop={play} controls={controls} preload="auto"
-        aria-label="녹화 영상"
+        aria-label={label}
         onTimeUpdate={event => {
           const element = event.currentTarget
           if (play && scene && !Number.isFinite(element.duration) && element.currentTime >= scene.lengthMs / 1000) {
@@ -64,7 +65,7 @@ export function SceneVideo({ scene, play = false, controls = false, muted = true
         }}
       />
       {blocked && play && !controls && (
-        <button type="button" className={styles.play} aria-label="영상 재생" onClick={() => {
+        <button type="button" className={styles.play} aria-label={`${label} 재생`} onClick={() => {
           const element = video.current
           if (!element) return
           element.muted = muted

@@ -152,7 +152,7 @@ export function RoundScreen({ game, stream, seconds, remaining }: {
           return (
             <article key={player.id} className={styles.reviewCard} data-light={light}
               style={place ? { '--place': place } as CSSProperties : undefined}>
-              <div className={styles.reviewVideo}><SceneVideo scene={scene} play={reviewing} /></div>
+              <div className={styles.reviewVideo}><SceneVideo label={`${player.name}의 ${emotion.name} 연기`} scene={scene} play={reviewing} /></div>
               <div className={styles.reviewMeta}>
                 <strong>{player.name}</strong>
                 <span>{reviewing ? `${place}위` : scene?.rating ? '완료' : '채점 중'}</span>
