@@ -87,7 +87,7 @@ function buildLoggerOption(
 
 function formatZodError(err: ZodError): string {
   const details = err.issues.map((issue) =>
-    issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message,
+    issue.path.length > 0 ? `${issue.path.map(String).join('.')}: ${issue.message}` : issue.message,
   )
   return details.join('; ') || 'Invalid request'
 }

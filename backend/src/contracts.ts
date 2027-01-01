@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const FAILED_RECORDING_COMMENT = '이 장면의 점수를 계산하지 못했어요.' as const
 
-const isoDatetimeSchema = z.string().datetime({ offset: true })
+const isoDatetimeSchema = z.iso.datetime({ offset: true })
 const trimmedEmotionSchema = z.string().trim().min(1).max(40)
 
 export const errorResponseSchema = z.object({
@@ -22,12 +22,12 @@ export const createDeviceResponseSchema = z.object({
 })
 
 export const createGamePlayerSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
   name: z.string().trim().min(1).max(16),
 })
 
 export const createGameRequestSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
   line: z.string().trim().min(1).max(200),
   emotions: z
     .tuple([trimmedEmotionSchema, trimmedEmotionSchema, trimmedEmotionSchema, trimmedEmotionSchema])
@@ -49,8 +49,8 @@ export const gameStatusSchema = z.enum(['playing', 'completed'])
 export const scorerKindSchema = z.enum(['mock', 'gemini'])
 
 export const performanceResponseSchema = z.object({
-  id: z.string().uuid(),
-  playerId: z.string().uuid(),
+  id: z.uuid(),
+  playerId: z.uuid(),
   roundNo: z.number().int().min(1).max(4),
   status: performanceStatusSchema,
   faceScore: z.number().int().min(0).max(50).nullable(),
@@ -68,7 +68,7 @@ export const performanceResponseSchema = z.object({
 })
 
 export const playerSummaryResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
   position: z.number().int().min(0).max(3),
   name: z.string().min(1).max(16),
   totalScore: z.number().int().min(0).max(400).nullable(),
@@ -80,7 +80,7 @@ export const playerDetailResponseSchema = playerSummaryResponseSchema.extend({
 })
 
 const gameResponseBaseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
   status: gameStatusSchema,
   line: z.string().min(1).max(200),
   emotions: z.tuple([
@@ -106,7 +106,7 @@ export const gameDetailResponseSchema = gameResponseBaseSchema.extend({
 
 export const rescoreResponseSchema = z.object({
   queuedCount: z.number().int().min(0),
-  performanceIds: z.array(z.string().uuid()),
+  performanceIds: z.array(z.uuid()),
 })
 
 export const signedMediaUrlResponseSchema = z.object({
@@ -119,56 +119,48 @@ export const leaderboardQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
 
-export const deviceLeaderboardItemSchema = z
-  .object({
-    rank: z.number().int().min(1),
-    gameId: z.string().uuid(),
-    playerId: z.string().uuid(),
-    name: z.string().min(1).max(16),
-    totalScore: z.number().int().min(0).max(400),
-    line: z.string().min(1).max(200),
-    completedAt: isoDatetimeSchema,
-    bestPerformanceId: z.string().uuid().nullable(),
-    bestEmotion: z.string().min(1).max(40).nullable(),
-  })
-  .strict()
+export const deviceLeaderboardItemSchema = z.strictObject({
+  rank: z.number().int().min(1),
+  gameId: z.uuid(),
+  playerId: z.uuid(),
+  name: z.string().min(1).max(16),
+  totalScore: z.number().int().min(0).max(400),
+  line: z.string().min(1).max(200),
+  completedAt: isoDatetimeSchema,
+  bestPerformanceId: z.uuid().nullable(),
+  bestEmotion: z.string().min(1).max(40).nullable(),
+})
 
-export const publicLeaderboardItemSchema = z
-  .object({
-    rank: z.number().int().min(1),
-    name: z.string().min(1).max(16),
-    totalScore: z.number().int().min(0).max(400),
-    line: z.string().min(1).max(200),
-    completedAt: isoDatetimeSchema,
-  })
-  .strict()
+export const publicLeaderboardItemSchema = z.strictObject({
+  rank: z.number().int().min(1),
+  name: z.string().min(1).max(16),
+  totalScore: z.number().int().min(0).max(400),
+  line: z.string().min(1).max(200),
+  completedAt: isoDatetimeSchema,
+})
 
-export const deviceLeaderboardResponseSchema = z
-  .object({
-    scope: z.literal('device'),
-    items: z.array(deviceLeaderboardItemSchema),
-  })
-  .strict()
+export const deviceLeaderboardResponseSchema = z.strictObject({
+  scope: z.literal('device'),
+  items: z.array(deviceLeaderboardItemSchema),
+})
 
-export const publicLeaderboardResponseSchema = z
-  .object({
-    scope: z.literal('all'),
-    items: z.array(publicLeaderboardItemSchema),
-  })
-  .strict()
+export const publicLeaderboardResponseSchema = z.strictObject({
+  scope: z.literal('all'),
+  items: z.array(publicLeaderboardItemSchema),
+})
 
 export const roundParamsSchema = z.object({
-  gameId: z.string().uuid(),
-  playerId: z.string().uuid(),
+  gameId: z.uuid(),
+  playerId: z.uuid(),
   round: z.coerce.number().int().min(1).max(4),
 })
 
 export const gameIdParamsSchema = z.object({
-  gameId: z.string().uuid(),
+  gameId: z.uuid(),
 })
 
 export const performanceIdParamsSchema = z.object({
-  performanceId: z.string().uuid(),
+  performanceId: z.uuid(),
 })
 
 export type ErrorResponse = z.infer<typeof errorResponseSchema>
