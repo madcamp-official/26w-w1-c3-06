@@ -12,7 +12,7 @@ export function useGame(
   records: RecordRepository,
 ) {
   const [game, dispatch] = useReducer(gameReducer, { id, actors }, input => createGame(input.id, input.actors))
-  const [now, setNow] = useState(performance.now)
+  const [now, setNow] = useState(() => performance.now())
   const [save] = useState(() => saveOnce(records))
   const camera = useRef(stream)
   const phase = game.phase
@@ -33,9 +33,16 @@ export function useGame(
     if (end === null) return
     const update = () => setNow(performance.now())
     const display = window.setInterval(update, 75)
-    const transition = phase.kind !== 'record' ? window.setTimeout(() => {
-      dispatch({ type: 'tick', now: performance.now(), wallTime: Date.now() })
-    }, Math.max(0, Math.ceil(end - performance.now()))) : undefined
+    let transition: number | undefined
+    const advance = () => {
+      const time = performance.now()
+      if (time < end) {
+        transition = window.setTimeout(advance, Math.ceil(end - time))
+      } else {
+        dispatch({ type: 'tick', now: time, wallTime: Date.now() })
+      }
+    }
+    if (phase.kind !== 'record') advance()
     return () => {
       clearTimeout(transition)
       clearInterval(display)
