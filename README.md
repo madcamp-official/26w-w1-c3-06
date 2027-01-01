@@ -400,7 +400,7 @@ npm run migrate
 npm run dev
 ```
 
-서버는 시작 시에도 마이그레이션을 자동 적용하며 기본 주소 `http://localhost:3000`에서 요청을 받습니다. 검증 명령은 다음과 같습니다.
+서버는 시작 시 마이그레이션을 자동 적용하고 `<MEDIA_DIR>/.tmp`의 잔여 임시 업로드 파일을 정리한 뒤 기본 주소 `http://localhost:3000`에서 요청을 받습니다. 검증 명령은 다음과 같습니다.
 
 ```bash
 npm test
@@ -424,6 +424,7 @@ npm run build
 | `PUBLIC_LEADERBOARD_INCLUDE_MOCK` | 선택 | `false` | 전체 리더보드(`scope=all`)에 mock 게임 포함 여부 (`"true"` 또는 `"false"`) |
 | `DAILY_SCORING_LIMIT` | 선택 | `500` | UTC 기준 일일 최대 채점 실행 횟수 (`1` 이상 정수) |
 | `TRUST_PROXY` | 선택 | `false` | Fastify `trustProxy` 설정 (`"false"`, `"true"`, 또는 0 이상 홉 수 정수) |
+| `TRUST_CF_CONNECTING_IP` | 선택 | `false` | IP 빈도 제한 시 유효한 IPv4/IPv6 `CF-Connecting-IP` 헤더 신뢰 여부 (`"true"` 또는 `"false"`, 유효하지 않으면 `request.ip` 폴백) |
 
 #### 현재 백엔드 기술 스택
 

@@ -46,7 +46,7 @@
 
 ### 요청 빈도 제한 (Rate Limit)
 
-메모리 내 고정 15분 윈도우 버킷을 적용합니다. 한도를 초과하면 `429 RATE_LIMITED`와 함께 남은 대기 시간(초)을 `Retry-After` 헤더로 반환합니다. IP 식별은 `TRUST_PROXY` 설정을 따릅니다.
+메모리 내 고정 15분 윈도우 버킷을 적용합니다. 한도를 초과하면 `429 RATE_LIMITED`와 함께 남은 대기 시간(초)을 `Retry-After` 헤더로 반환합니다. IP 식별은 기본적으로 Fastify의 `request.ip`(`TRUST_PROXY` 설정 반영)를 사용합니다. `TRUST_CF_CONNECTING_IP=true`일 때는 단일 `CF-Connecting-IP` 헤더가 유효한 IPv4 또는 IPv6 주소인 경우 그 값을 사용하고, 헤더가 없거나 비어 있거나 복수 값이거나 IP 형식이 아니면 `request.ip`로 폴백합니다. `TRUST_CF_CONNECTING_IP=false`(기본값)에서는 `CF-Connecting-IP` 헤더를 무시합니다.
 
 | 범위 키 | 대상 엔드포인트 | 제한 (15분당) |
 |---|---|---|
@@ -217,6 +217,11 @@ Fastify Pino 로거는 `req.headers.authorization`, `*.token`, `*.sig`, `*.signa
   - `thumbnail` (선택): 최대 1 MiB (`1048576` bytes). 선언 MIME 타입과 매직 바이트가 일치해야 합니다.
     - `image/jpeg`: `FF D8 FF`
     - `image/webp`: `RIFF....WEBP`
+- 파일 저장 및 임시 파일 정리:
+  - 멀티파트 파일은 전체 본문을 메모리에 적재하지 않고 `<MEDIA_DIR>/.tmp/<uuid>.part`로 스트리밍 저장합니다.
+  - 앞 64바이트로 매직 바이트를 검증한 뒤 DB 트랜잭션 안에서 `<MEDIA_DIR>/games/<gameId>/...`로 원자적으로 이동(`rename`)합니다.
+  - 검증 실패, 용량 초과, 또는 업로드 중 연결 끊김이 발생하면 임시 파일을 즉시 삭제합니다.
+  - 서버 시작 시 `app.listen()` 이전에 `<MEDIA_DIR>/.tmp` 안의 잔여 임시 파일을 모두 정리하며 `<MEDIA_DIR>/games/...`의 확정 파일은 유지합니다.
 - 상태 코드:
   - `202 Accepted`: 새 연기 레코드 생성 및 채점 큐 등록 완료
   - `200 OK`: 해당 `(playerId, round)` 레코드가 이미 존재할 때 기존 레코드 반환 (멱등)
