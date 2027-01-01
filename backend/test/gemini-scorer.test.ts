@@ -548,7 +548,7 @@ describe('GeminiScorer through ScoringQueue and real PostgreSQL', () => {
         score: 78,
         comment: '환한 웃음과 밝은 목소리가 잘 어우러져요.',
         model: 'gemini-4-hydrogen',
-        prompt_version: 'gemini-v1',
+        prompt_version: 'gemini-v2',
       })
     } finally {
       await server.close()
@@ -699,7 +699,7 @@ describe('GeminiScorer through ScoringQueue and real PostgreSQL', () => {
         score: 78,
         comment: '환한 웃음과 밝은 목소리가 잘 어우러져요.',
         model: 'gemini-4-hydrogen',
-        promptVersion: 'gemini-v1',
+        promptVersion: 'gemini-v2',
       })
     } finally {
       await testApp.close()

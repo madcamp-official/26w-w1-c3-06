@@ -56,10 +56,16 @@ function makeEvaluation(overrides: Partial<GeminiEvaluation> = {}): GeminiEvalua
 }
 
 describe('gemini prompts and emotion guide', () => {
-  it('defines promptVersion gemini-v1 and non-empty system prompt', () => {
-    expect(GEMINI_PROMPT_VERSION).toBe('gemini-v1')
+  it('defines promptVersion gemini-v2 and non-empty system prompt with section 6 relation guidance', () => {
+    expect(GEMINI_PROMPT_VERSION).toBe('gemini-v2')
     expect(GEMINI_SYSTEM_PROMPT).toContain('한국어 연기 대결 게임의 심사위원')
     expect(GEMINI_SYSTEM_PROMPT).toContain('faceVisible')
+    expect(GEMINI_SYSTEM_PROMPT).toContain(
+      '- none: 주제와 관련된 변화가 하나도 관찰되지 않아 평소 얼굴이나 평소 말투와 구별되지 않는다.',
+    )
+    expect(GEMINI_SYSTEM_PROMPT).toContain(
+      '관계는 방향만 판단하고 세기는 점수에서 판단합니다. 작은 변화라도 주제와 같은 방향이면 none이 아니라 match나 similar를 고르고, 약한 만큼 세부 점수를 1~3으로 매깁니다.',
+    )
   })
 
   it('matches all 58 frontend emotions in exact name and count', () => {
