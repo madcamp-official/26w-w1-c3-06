@@ -1,0 +1,94 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { emotionIcon, emotions } from '../game/emotions'
+import type { GameRecord } from '../game/machine'
+import { rank } from '../game/results'
+import { leaderboardRows, publicLeaderboard, type LocalRecord, type PublicRecord, type RecordRepository } from '../services/records'
+import { Button } from '../ui/Controls'
+import { NumberArt, Stage } from '../ui/Stage'
+import { SceneVideo } from '../ui/Video'
+import styles from './Leaderboard.module.css'
+
+export const shortDate = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' })
+const curious = emotions.find(emotion => emotion.name === '궁금')!
+
+function isLocal(row: PublicRecord): row is LocalRecord { return "gameId" in row }
+
+
+export function Leaderboard({ repository }: { repository: RecordRepository }) {
+  const navigate = useNavigate()
+  const [games, setGames] = useState<readonly GameRecord[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [all, setAll] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void repository.list().then(
+      records => { if (active) setGames(records) },
+      () => { if (active) setFailed(true) },
+    )
+    return () => { active = false }
+  }, [repository])
+
+  const entries = leaderboardRows(games ?? [])
+  const rows = all ? publicLeaderboard(entries) : rank(entries, row => row.total)
+  const podium = rows.slice(0, 3)
+  function rowKey(item: PublicRecord, index: number) {
+    return isLocal(item) ? `${item.gameId}-${index}` : index
+  }
+
+  return (
+    <Stage screen={games && !rows.length ? 'leaderboard-empty' : all ? 'leaderboard-all' : 'leaderboard-local'}>
+      <header className={styles.header}>
+        <h1>리더보드</h1>
+        <div className={styles.tabs} role="group" aria-label="기록 범위">
+          <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>이 컴퓨터</button>
+          <button type="button" aria-pressed={all} onClick={() => setAll(true)}>전체</button>
+        </div>
+        <Button tone="raised" size="compact" onClick={() => navigate('/')}>처음으로</Button>
+      </header>
+      {failed && <p className={styles.empty} role="status">기록을 불러오지 못했습니다.</p>}
+      {games && !rows.length && <section className={styles.empty}>
+        <img src={emotionIcon(curious)} width="200" height="200" alt="" />
+        <h2>아직 기록이 없습니다</h2>
+        <p>게임을 끝까지 마치면 이곳에 순위가 나타납니다.</p>
+        <Button onClick={() => navigate('/')}>게임 시작</Button>
+      </section>}
+      {!!rows.length && (
+        <div className={styles.content}>
+          <section className={styles.podium} aria-label="시상대">
+            {podium.map(({ item, place }, index) => {
+              const local = isLocal(item) ? item : null
+              const body = (
+                <>
+                  <div className={styles.podiumVideo}>
+                    {local ? <SceneVideo scene={local.actorResult.best} /> : <img src={emotionIcon(item.emotion)} alt={item.emotion.name} />}
+                  </div>
+                  <div className={styles.podiumMeta}>
+                    <NumberArt value={place} />
+                    <span className={styles.srOnly}>{place}위</span>
+                    <strong>{item.name}</strong><b>{item.total}점</b>
+                    <p>{item.line} · {shortDate.format(item.completedAt)}</p>
+                  </div>
+                </>
+              )
+              return local
+                ? <Link key={rowKey(item, index)} className={styles.podiumEntry} data-slot={index} to={`/leaderboard/${local.gameId}`}>{body}</Link>
+                : <article key={rowKey(item, index)} className={styles.podiumEntry} data-slot={index}>{body}</article>
+            })}
+          </section>
+          <ol className={styles.list} start={4}>
+            {rows.slice(3).map(({ item, place }, index) => {
+              const body = <><b>{place}위</b><strong>{item.name}</strong><span>{item.line} · {shortDate.format(item.completedAt)}</span><b>{item.total}점</b></>
+              return <li key={rowKey(item, index)}>
+                {isLocal(item)
+                  ? <Link className={styles.row} to={`/leaderboard/${item.gameId}`}>{body}</Link>
+                  : <div className={styles.row}>{body}</div>}
+              </li>
+            })}
+          </ol>
+        </div>
+      )}
+    </Stage>
+  )
+}
