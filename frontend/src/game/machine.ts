@@ -1,3 +1,4 @@
+import type { VideoSource } from '../media/source'
 import type { Draw } from './draw'
 import type { Emotion } from './emotions'
 
@@ -25,7 +26,7 @@ export interface Scene {
   actorId: string
   round: number
   emotion: Emotion
-  video: Blob | null
+  video: VideoSource | null
   lengthMs: number
   rating: Rating | null
 }
