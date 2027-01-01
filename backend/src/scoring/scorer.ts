@@ -37,7 +37,7 @@ function assertScoreRange(name: string, value: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 10) {
     throw new Error(`Invalid ${name} score: expected a finite number in [0, 10]`)
   }
-  return Math.round(value)
+  return value
 }
 
 export function computeWeightedScore(raw: RawScoreResult): WeightedScore {
@@ -57,9 +57,9 @@ export function computeWeightedScore(raw: RawScoreResult): WeightedScore {
     throw new Error('Scorer returned empty model metadata')
   }
 
-  const faceScore = face * 5
-  const voiceScore = voice * 3
-  const actingScore = acting * 2
+  const faceScore = Math.round(face * 5)
+  const voiceScore = Math.round(voice * 3)
+  const actingScore = Math.round(acting * 2)
 
   return {
     faceScore,

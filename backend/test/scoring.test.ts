@@ -103,12 +103,53 @@ describe('computeWeightedScore', () => {
       promptVersion: 'v1',
     })
 
-    expect(result.faceScore).toBe(45)
-    expect(result.voiceScore).toBe(21)
-    expect(result.actingScore).toBe(20)
-    expect(result.score).toBe(86)
+    expect(result.faceScore).toBe(43)
+    expect(result.voiceScore).toBe(22)
+    expect(result.actingScore).toBe(19)
+    expect(result.score).toBe(84)
     expect(Array.from(result.comment)).toHaveLength(35)
     expect(result.comment).toBe('😀'.repeat(35))
+  })
+
+  it('applies weights before rounding fractional inputs and preserves 0 and 10 boundaries', () => {
+    const fractional = computeWeightedScore({
+      face: 7.5,
+      voice: 8.5,
+      acting: 6.5,
+      comment: '섬세한 감정 표현이에요.',
+      model: 'mock-v1',
+      promptVersion: 'v1',
+    })
+    expect(fractional.faceScore).toBe(38)
+    expect(fractional.voiceScore).toBe(26)
+    expect(fractional.actingScore).toBe(13)
+    expect(fractional.score).toBe(77)
+
+    const zero = computeWeightedScore({
+      face: 0,
+      voice: 0,
+      acting: 0,
+      comment: '최소 점수 경계예요.',
+      model: 'mock-v1',
+      promptVersion: 'v1',
+    })
+    expect(zero.faceScore).toBe(0)
+    expect(zero.voiceScore).toBe(0)
+    expect(zero.actingScore).toBe(0)
+    expect(zero.score).toBe(0)
+
+    const max = computeWeightedScore({
+      face: 10,
+      voice: 10,
+      acting: 10,
+      comment: '최대 점수 경계예요.',
+      model: 'mock-v1',
+      promptVersion: 'v1',
+    })
+    expect(max.faceScore).toBe(50)
+    expect(max.voiceScore).toBe(30)
+    expect(max.actingScore).toBe(20)
+    expect(max.score).toBe(100)
   })
 
   it('rejects out-of-range, non-finite scores and empty comments', () => {
