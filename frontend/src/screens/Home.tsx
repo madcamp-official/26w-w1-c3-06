@@ -29,26 +29,27 @@ const faces = [
   [920.4, 508.4, 95.206, 75.556, 18],
 ]
 
-export function Home({ consent, giveConsent, begin }: {
+export function Home({ consent, initialActors, giveConsent, begin }: {
   consent: boolean
+  initialActors?: readonly Actor[]
   giveConsent: () => void
   begin: (actors: readonly Actor[]) => void
 }) {
   const navigate = useNavigate()
-  const { search } = useLocation()
-  const [modal, setModal] = useState<'consent' | 'setup' | null>(null)
+  const { search, state } = useLocation()
+  const modal = state?.showSetup ? (consent ? 'setup' : 'consent') : null
   const [checked, setChecked] = useState(false)
-  const [count, setCount] = useState(4)
-  const [names, setNames] = useState(['', '', '', ''])
+  const [count, setCount] = useState(initialActors?.length ?? 4)
+  const [names, setNames] = useState(() => Array.from({ length: 4 }, (_, i) => initialActors?.[i]?.name ?? ''))
   const valid = names.slice(0, count).every(name => name.trim())
 
   function start() {
     setChecked(false)
-    setModal(consent ? 'setup' : 'consent')
+    navigate({ pathname: '/', search }, { state: { showSetup: true } })
   }
 
   function closeSetup() {
-    setModal(null)
+    navigate(-1)
   }
 
   function handleNameKey(event: KeyboardEvent<HTMLInputElement>, index: number) {
@@ -101,7 +102,7 @@ export function Home({ consent, giveConsent, begin }: {
         </label>
         <div className={styles.dialogActions}>
           <Button tone="light" onClick={closeSetup}>취소</Button>
-          <Button tone="violet" disabled={!checked} onClick={() => { giveConsent(); setModal('setup') }}>다음</Button>
+          <Button tone="violet" disabled={!checked} onClick={giveConsent}>다음</Button>
         </div>
       </Modal>
       <Modal open={modal === 'setup'} title="게임 설정" onClose={closeSetup}>
