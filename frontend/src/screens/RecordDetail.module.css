@@ -1,0 +1,6 @@
+.header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 28px; }
+.header h1 { font-size: 40px; font-weight: 950; line-height: 1.15; word-break: keep-all; overflow-wrap: anywhere; }
+.header p { margin-top: 6px; font-size: 18px; color: var(--on-stage-muted); overflow-wrap: anywhere; }
+.actions { display: flex; gap: 12px; flex: 0 0 auto; }
+.warning { margin-top: -13px; color: var(--muted); font-size: 18px; line-height: 1.55; }
+.modalActions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }

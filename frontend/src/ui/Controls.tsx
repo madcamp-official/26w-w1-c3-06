@@ -14,11 +14,12 @@ export function Button({ tone = 'white', size = 'normal', className, children, .
   )
 }
 
-export function Modal({ title, children, onClose, wide }: {
+export function Modal({ title, children, onClose, wide, compact }: {
   title: string
   children: ReactNode
   onClose: () => void
   wide?: boolean
+  compact?: boolean
 }) {
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
@@ -47,7 +48,7 @@ export function Modal({ title, children, onClose, wide }: {
 
   return (
     <div className={styles.overlay}>
-      <div ref={panel} className={`${styles.panel} ${wide ? styles.wide : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={keyDown}>
+      <div ref={panel} className={`${styles.panel} ${wide ? styles.wide : compact ? styles.narrow : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={keyDown}>
         <h2 id={id}>{title}</h2>
         {children}
       </div>
