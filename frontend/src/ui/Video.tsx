@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Scene } from '../game/machine'
+import { openVideo } from '../media/source'
 import styles from './Video.module.css'
 
 export function CameraVideo({ stream }: { stream: MediaStream | null }) {
@@ -24,14 +25,20 @@ export function SceneVideo({ label, scene, play = false, controls = false, muted
 }) {
   const video = useRef<HTMLVideoElement>(null)
   const [blocked, setBlocked] = useState(false)
-  const blob = scene?.video
+  const source = scene?.video
   useEffect(() => {
     const element = video.current
-    if (!element || !blob) return
+    if (!element || !source) return
     let active = true
-    const url = URL.createObjectURL(blob)
-    element.src = url
-    if (play) {
+    let release = () => undefined as void
+    void openVideo(source).then(opened => {
+      if (!active) {
+        opened.release()
+        return
+      }
+      release = opened.release
+      element.src = opened.url
+      if (!play) return
       void element.play().then(() => {
         if (active) setBlocked(false)
       }).catch(() => {
@@ -40,17 +47,17 @@ export function SceneVideo({ label, scene, play = false, controls = false, muted
           void element.play().catch(() => { if (active) setBlocked(true) })
         } else if (active) setBlocked(true)
       })
-    }
+    }, () => { if (active && play) setBlocked(true) })
     return () => {
       active = false
       element.pause()
       element.removeAttribute('src')
       element.load()
-      URL.revokeObjectURL(url)
+      release()
     }
-  }, [blob, play, muted, controls])
+  }, [source, play, muted, controls])
 
-  if (!blob) return <div className={styles.placeholder} role="img" aria-label={`${label} 없음`} />
+  if (!source) return <div className={styles.placeholder} role="img" aria-label={`${label} 없음`} />
   return (
     <div className={styles.player}>
       <video

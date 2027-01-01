@@ -1,8 +1,9 @@
+import type { VideoSource } from '../media/source'
 import type { Draw } from './draw'
 import type { Emotion } from './emotions'
 
 export const duration = {
-  spin: 1800,
+  spin: 3000,
   drawn: 5000,
   start: 2000,
   intro: 3000,
@@ -25,7 +26,7 @@ export interface Scene {
   actorId: string
   round: number
   emotion: Emotion
-  video: Blob | null
+  video: VideoSource | null
   lengthMs: number
   rating: Rating | null
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import type { GameRecord } from '../game/machine'
-import { actorResults, rank } from '../game/results'
+import { standings } from '../game/results'
 import type { RecordRepository } from '../services/records'
 import { Button, Modal } from '../ui/Controls'
 import { Stage } from '../ui/Stage'
@@ -31,7 +31,6 @@ export function RecordDetail({ repository }: { repository: RecordRepository }) {
 
   if (record === null) return <Navigate to={{ pathname: '/leaderboard', search }} replace />
   if (!record) return <Stage title="기록 상세" screen="detail"><p className={resultStyles.scroll} role="status">기록을 불러오고 있습니다.</p></Stage>
-  const standings = rank(actorResults(record).sort((a, b) => a.lastTake - b.lastTake), result => result.total)
   const close = () => { if (!busy) setConfirm(false) }
 
   async function remove(gameId: string) {
@@ -60,7 +59,7 @@ export function RecordDetail({ repository }: { repository: RecordRepository }) {
             <Button size="compact" tone="raised" onClick={() => setConfirm(true)}>삭제</Button>
           </div>
         </header>
-        {standings.map(({ item, place }) => <ActorCard key={item.actor.id} result={item} place={place} playable />)}
+        {standings(record).map(({ item, place }) => <ActorCard key={item.actor.id} result={item} place={place} playable />)}
       </div>
       <Modal open={confirm} title="이 게임의 기록을 삭제할까요?" onClose={close} compact>
         <p className={styles.warning}>배우 {record.actors.length}명의 점수와 영상이 모두 삭제되며,<br />삭제한 기록은 되돌릴 수 없습니다.</p>

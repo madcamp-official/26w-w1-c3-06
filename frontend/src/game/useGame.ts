@@ -18,6 +18,7 @@ export function useGame(
   const phase = game.phase
   const actor = currentActor(game)
   const { round, turn, draw, scenes } = game
+  const [unreachable, setUnreachable] = useState(false)
   const end = deadline(phase)
 
   useEffect(() => { camera.current = stream }, [stream])
@@ -28,6 +29,13 @@ export function useGame(
     session.current = controller
     return () => controller.abort()
   }, [])
+
+  useEffect(() => {
+    if (!draw || !scoring.begin) return
+    let active = true
+    void scoring.begin({ id, actors, line: draw.line, emotions: draw.emotions }).catch(() => { if (active) setUnreachable(true) })
+    return () => { active = false }
+  }, [actors, draw, id, scoring])
 
   useEffect(() => {
     if (end === null) return
@@ -59,17 +67,18 @@ export function useGame(
       const { video, lengthMs } = await recorder.finish()
       if (!active || signal.aborted) return
       dispatch({ type: 'recorded', round, turn, video, lengthMs, now: performance.now() })
+      const take = { gameId: id, actorId: actor.id, round, line: draw.line, emotion: draw.emotions[round] }
       if (video) {
-        const rating = await rateScene(scoring, { video, line: draw.line, emotion: draw.emotions[round] }, signal)
+        const rating = await rateScene(scoring, { ...take, video }, signal)
         if (!signal.aborted) dispatch({ type: 'rated', round, actorId: actor.id, rating })
-      }
+      } else void scoring.missing?.(take).catch(() => undefined)
     }, Math.max(0, Math.ceil(end - performance.now())))
     return () => {
       active = false
       clearTimeout(transition)
       recorder.cancel()
     }
-  }, [actor.id, draw, end, phase.kind, round, scoring, turn])
+  }, [actor.id, draw, end, id, phase.kind, round, scoring, turn])
 
   useEffect(() => {
     if (phase.kind === 'scoring') dispatch({ type: 'tick', now: performance.now(), wallTime: Date.now() })
@@ -87,5 +96,5 @@ export function useGame(
   }, [game, save])
 
   const remaining = end === null ? 0 : Math.max(0, end - Math.max(now, 'since' in phase ? phase.since : now))
-  return { game, dispatch, remaining, seconds: Math.max(1, Math.ceil(remaining / 1000)) }
+  return { game, dispatch, unreachable, remaining, seconds: Math.max(1, Math.ceil(remaining / 1000)) }
 }

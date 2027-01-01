@@ -3,7 +3,7 @@ import { emotions } from '../game/emotions'
 import { failedRating } from '../game/machine'
 import { rateScene } from './scoring'
 
-const input = { video: new Blob(['sample']), emotion: emotions[0], line: '호박 고구마!' }
+const input = { gameId: 'game', actorId: 'actor', round: 0, video: new Blob(['sample']), emotion: emotions[0], line: '호박 고구마!' }
 
 it('normalizes service scores and limits the Korean comment', async () => {
   const signal = new AbortController().signal

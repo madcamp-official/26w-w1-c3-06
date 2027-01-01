@@ -3,7 +3,9 @@ import { defineConfig, loadEnv } from 'vite'
 
 export default defineConfig(({ mode }) => {
   const { VITE_SITE_URL } = loadEnv(mode, '.')
+  const { API_PROXY_TARGET = 'http://localhost:3000' } = loadEnv(mode, '.', 'API_')
   return {
+    server: { proxy: { '/api': API_PROXY_TARGET } },
     plugins: [
       react(),
       {

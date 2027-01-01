@@ -52,7 +52,7 @@ export function Results({ record, next, saveFailed }: { record: GameRecord; next
     <Stage title="배우별 연기 결과" screen="results">
       <div className={styles.scroll} role="region" aria-label="배우별 점수와 한줄평" tabIndex={0}>
         <h1>배우별 연기 결과</h1>
-        {saveFailed && <p role="status">이 브라우저에 게임 기록을 저장하지 못했습니다.</p>}
+        {saveFailed && <p role="status">게임 기록을 저장하지 못했습니다. 리더보드에 나오지 않을 수 있습니다.</p>}
         {actorResults(record).map(result => <ActorCard key={result.actor.id} result={result} />)}
         <footer><Button onClick={next}>종합 1위 보기</Button></footer>
       </div>

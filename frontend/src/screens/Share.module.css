@@ -1,0 +1,98 @@
+.header { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 62px; }
+.header h1 { font-size: 40px; font-weight: 900; word-break: keep-all; }
+.choices, .linkLayout, .photoLayout { position: absolute; inset: 156px 56px 56px; }
+.choices + *, .header { margin: 0; }
+main > .header { position: absolute; top: 48px; left: 56px; right: 56px; }
+
+.choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.choices > button { display: grid; grid-template-rows: 476px auto auto; align-content: start; padding: 12px; border: 0; border-radius: 20px; background: white; color: var(--night); text-align: left; }
+.choices > button:hover { filter: brightness(.97); }
+.choices strong { margin: 16px 16px 0; font-size: 32px; font-weight: 900; line-height: 1.3; }
+.choices strong + span { margin: 12px 16px 0; color: var(--muted); font-size: 20px; font-weight: 500; }
+.preview { display: grid; place-items: center; overflow: hidden; border-radius: 12px; background: var(--lilac); }
+.preview img { width: 240px; height: auto; border-radius: 12px; }
+.preview p { color: var(--muted); font-size: 18px; }
+.rows { grid-template-columns: minmax(0, 304px); place-content: center; gap: 12px; padding: 0 12px; }
+.rows > span { display: flex; align-items: center; gap: 16px; width: 100%; min-width: 0; height: 92px; padding: 14px; border-radius: 12px; background: white; font-size: 24px; }
+.rows b { font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows b:last-child { flex: 0 0 auto; margin-left: auto; color: var(--violet); }
+.rows i, .actors i { flex: 0 0 auto; width: 64px; height: 64px; overflow: hidden; border-radius: 50%; background: var(--lilac-deep); }
+
+.photoLayout { inset: 56px; display: grid; grid-template-columns: 416px minmax(0, 1fr); gap: 56px; }
+.photo { display: grid; place-items: center; height: 720px; padding: 12px; border-radius: 20px; background: white; color: var(--muted); font-size: 20px; }
+.photo img { width: 100%; height: 100%; object-fit: contain; border-radius: 12px; }
+.side { display: grid; align-content: start; justify-items: start; gap: 24px; margin-top: -8px; }
+.side > header { width: 100%; margin-bottom: 14px; }
+.side > button { margin-top: 8px; min-height: 76px; padding-inline: 48px; font-size: 32px; }
+.actors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; width: 100%; }
+.actors button { display: flex; align-items: center; gap: 12px; min-width: 0; height: 76px; padding: 14px; border: 0; border-radius: 20px; background: #ffffff24; color: white; font-size: 24px; font-weight: 700; }
+.actors button[aria-pressed='true'] { background: white; color: var(--night); }
+.actors i { width: 48px; height: 48px; }
+.actors span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone { display: grid; grid-template-columns: 244px minmax(0, 1fr); gap: 28px; align-items: center; width: 100%; padding: 28px; border-radius: 20px; background: white; color: var(--night); }
+.phone h2 { margin-bottom: 16px; font-size: 32px; font-weight: 900; }
+.phone p { max-width: 16em; color: var(--muted); font-size: 20px; font-weight: 500; line-height: 1.5; word-break: keep-all; }
+.phone button { margin-top: 12px; }
+.code { display: grid; place-items: center; width: 244px; height: 244px; border-radius: 12px; }
+.code svg { width: 100%; }
+.code:has(p) { background: var(--input); }
+.code p { max-width: 9em; text-align: center; }
+
+.linkLayout { display: grid; grid-template-columns: 587px minmax(0, 1fr); gap: 28px; }
+.gamePreview { overflow: hidden; border: 12px solid white; border-radius: 20px; background: var(--violet); }
+.gamePreview > div { --scale: .44; width: 1280px; height: 1355px; overflow: hidden; padding: 48px 56px; transform: scale(var(--scale)); transform-origin: 0 0; }
+.gamePreview h2 { margin-bottom: 28px; font-size: 40px; font-weight: 900; }
+.gamePreview header h2 { margin: 0; }
+.explain { display: grid; align-content: start; justify-items: start; padding-top: 12px; word-break: keep-all; }
+.explain > p:first-child { max-width: 14em; font-size: 28px; font-weight: 700; line-height: 1.5; }
+.explain > p:nth-child(2) { max-width: 18em; margin: 26px 0 82px; color: var(--on-stage-muted); font-size: 22px; line-height: 1.5; }
+.explain > button { min-height: 76px; padding-inline: 48px; font-size: 32px; }
+.explain > p:last-child { margin-top: 22px; font-size: 20px; }
+.ready { display: grid; align-content: start; gap: 24px; padding: 32px 28px 20px; border-radius: 20px; background: white; color: var(--night); }
+.ready h2 { font-size: 28px; font-weight: 900; }
+.ready svg { display: block; width: 280px; margin: auto; }
+.ready input { width: 100%; height: 56px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--input); color: var(--night); font-size: 18px; text-overflow: ellipsis; }
+.ready > button { width: 100%; }
+.ready > p { min-height: 1.5em; margin-top: -8px; text-align: center; font-size: 17px; }
+
+.notice { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; text-align: center; }
+.notice h1 { font-size: 36px; font-weight: 900; }
+.received { position: absolute; inset: 24px 0; display: grid; align-content: center; justify-content: center; grid-template-columns: min(324px, 100%); gap: 20px; }
+.received img { width: 100%; padding: 8px; border-radius: 16px; background: white; }
+
+@media (width < 1280px), (height < 832px) {
+  main > .header, .choices, .linkLayout, .photoLayout, .received { position: static; }
+  .header { height: auto; margin-bottom: 16px; }
+  .header h1 { font-size: 26px; }
+  .choices { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 14px; }
+  .choices > button { grid-template-rows: clamp(180px, 50vh, 400px) auto auto; }
+  .choices strong { margin: 10px 6px 0; font-size: 21px; }
+  .choices strong + span { margin: 2px 6px 4px; font-size: 16px; }
+  .preview img { width: auto; max-width: 92%; height: clamp(160px, 45vh, 370px); }
+  .rows { gap: 6px; }
+  .rows > span { height: auto; padding: 6px 10px; font-size: 17px; gap: 10px; }
+  .rows i { width: 32px; height: 32px; }
+  .photoLayout { grid-template-columns: minmax(150px, 34%) minmax(0, 1fr); gap: 20px; }
+  .photo { height: auto; align-self: start; padding: 6px; font-size: 16px; min-height: 240px; }
+  .side { gap: 14px; margin: 0; }
+  .side > header { margin: 0; }
+  .side > button, .explain > button { min-height: 52px; padding: 12px 24px; font-size: 20px; }
+  .actors { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+  .actors button { height: 52px; padding: 8px; font-size: 17px; border-radius: 12px; }
+  .actors i { width: 34px; height: 34px; }
+  .phone { grid-template-columns: 130px minmax(0, 1fr); gap: 14px; padding: 14px; }
+  .phone h2 { margin-bottom: 6px; font-size: 20px; }
+  .phone p { font-size: 16px; }
+  .code { width: 130px; height: 130px; }
+  .linkLayout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  .gamePreview { height: clamp(220px, 64vh, 620px); }
+  .explain > p:first-child { font-size: 20px; }
+  .explain > p:nth-child(2) { margin: 12px 0 20px; font-size: 16px; }
+  .ready { gap: 14px; padding: 18px; }
+  .ready svg { width: min(200px, 100%); }
+  .notice h1 { font-size: 26px; }
+}
+@media (max-width: 599px) {
+  .photoLayout, .linkLayout { grid-template-columns: minmax(0, 1fr); }
+  .photo { width: min(240px, 100%); justify-self: center; }
+}

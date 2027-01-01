@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { emotionIcon, emotions } from '../game/emotions'
-import type { GameRecord } from '../game/machine'
-import { rank } from '../game/results'
-import { leaderboardRows, publicLeaderboard, type LocalRecord, type PublicRecord, type RecordRepository } from '../services/records'
+import type { Board, LocalRecord, PublicRecord, RecordRepository } from '../services/records'
 import { Button } from '../ui/Controls'
 import { Stage, stageAsset } from '../ui/Stage'
 import { SceneVideo } from '../ui/Video'
@@ -14,25 +12,25 @@ const curious = emotions.find(emotion => emotion.name === '궁금')!
 
 function isLocal(row: PublicRecord): row is LocalRecord { return 'gameId' in row }
 
-
 export function Leaderboard({ repository }: { repository: RecordRepository }) {
   const navigate = useNavigate()
   const { search } = useLocation()
-  const [games, setGames] = useState<readonly GameRecord[] | null>(null)
+  const [boards, setBoards] = useState<{ device?: Board<LocalRecord>; all?: Board<PublicRecord> }>({})
   const [failed, setFailed] = useState(false)
   const [all, setAll] = useState(false)
 
   useEffect(() => {
     let active = true
-    void repository.list().then(
-      records => { if (active) setGames(records) },
+    setFailed(false)
+    void (all ? repository.publicBoard().then(board => ({ all: board })) : repository.deviceBoard().then(board => ({ device: board }))).then(
+      board => { if (active) setBoards(previous => ({ ...previous, ...board })) },
       () => { if (active) setFailed(true) },
     )
     return () => { active = false }
-  }, [repository])
+  }, [all, repository])
 
-  const entries = leaderboardRows(games ?? [])
-  const rows = all ? publicLeaderboard(entries) : rank(entries, row => row.total)
+  const games = all ? boards.all : boards.device
+  const rows: Board<PublicRecord> = games ?? []
   const podium = rows.slice(0, 3)
   function rowKey(item: PublicRecord, index: number) {
     return isLocal(item) ? `${item.gameId}-${index}` : index
@@ -64,7 +62,7 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
               const body = (
                 <>
                   <div className={styles.podiumVideo}>
-                    {local ? <SceneVideo label={`${item.name}의 최고점 영상`} scene={local.actorResult.best} /> : <img src={emotionIcon(item.emotion)} alt={item.emotion.name} />}
+                    {local ? <SceneVideo label={`${item.name}의 최고점 영상`} scene={local.best ?? undefined} /> : <img src={item.emotion ? emotionIcon(item.emotion) : '/favicon.svg'} alt={item.emotion?.name ?? ''} />}
                   </div>
                   <div className={styles.podiumMeta} data-long={item.name.length > 5}>
                     <img src={stageAsset(`podium-${place}`)} alt="" />

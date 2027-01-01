@@ -1,8 +1,29 @@
 import type { Emotion } from '../game/emotions'
-import { failedRating, type Rating } from '../game/machine'
+import { failedRating, type Actor, type Rating } from '../game/machine'
+
+export interface GameStart {
+  id: string
+  line: string
+  emotions: readonly Emotion[]
+  actors: readonly Actor[]
+}
+
+export interface Take {
+  gameId: string
+  actorId: string
+  round: number
+  line: string
+  emotion: Emotion
+}
 
 export interface ScoringService {
-  score(input: { video: Blob; line: string; emotion: Emotion }, signal: AbortSignal): Promise<Rating>
+  /** How long one take may wait for its score. */
+  timeoutMs?: number
+  /** Runs once the line and emotions are drawn, before the first take. */
+  begin?(game: GameStart): Promise<void>
+  score(input: Take & { video: Blob }, signal: AbortSignal): Promise<Rating>
+  /** Reports a take that has no recording. */
+  missing?(take: Take): Promise<void>
 }
 
 const comments = [
@@ -40,7 +61,7 @@ export async function rateScene(
   service: ScoringService,
   input: Parameters<ScoringService['score']>[0],
   signal: AbortSignal,
-  timeoutMs = 6000,
+  timeoutMs = service.timeoutMs ?? 6000,
 ): Promise<Rating> {
   const controller = new AbortController()
   const abort = () => controller.abort(signal.reason)

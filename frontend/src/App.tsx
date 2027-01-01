@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { gameAnnouncement } from './game/announcement'
 import { drawGame } from './game/draw'
@@ -13,8 +13,9 @@ import { Leaderboard } from './screens/Leaderboard'
 import { RecordDetail } from './screens/RecordDetail'
 import { Results } from './screens/Results'
 import { RoundScreen } from './screens/Round'
-import { indexedDbRecords } from './services/records'
-import { mockScoringService } from './services/scoring'
+import { ActorShare, LinkShare, ShareMenu, WinnerShare } from './screens/Share'
+import { SharedGame, SharedPhoto } from './screens/Shared'
+import { services } from './services'
 
 const cameraPath = '/setup/camera'
 const drawPath = '/play/draw'
@@ -23,8 +24,13 @@ const reviewPath = '/play/review'
 const resultPath = '/result'
 const winnerPath = '/result/winner'
 const bestPath = '/result/best'
-const gamePaths = new Set([cameraPath, drawPath, roundPath, reviewPath, resultPath, winnerPath, bestPath])
-const resultPaths = new Set([resultPath, winnerPath, bestPath])
+const sharePath = '/result/share'
+const shareActorPath = '/result/share/actor'
+const shareWinnerPath = '/result/share/winner'
+const shareLinkPath = '/result/share/link'
+const sharePaths = [sharePath, shareActorPath, shareWinnerPath, shareLinkPath]
+const gamePaths = new Set([cameraPath, drawPath, roundPath, reviewPath, resultPath, winnerPath, bestPath, ...sharePaths])
+const resultPaths = new Set([resultPath, winnerPath, bestPath, ...sharePaths])
 
 interface Session {
   id: string
@@ -62,7 +68,7 @@ function Play({ session, again, home, stream, stop }: GameSessionProps & { strea
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const [gameId] = useState(() => crypto.randomUUID())
-  const { game, dispatch, remaining, seconds } = useGame(gameId, session.actors, stream, mockScoringService, indexedDbRecords)
+  const { game, dispatch, remaining, seconds, unreachable } = useGame(gameId, session.actors, stream, services.scoring, services.records)
   const phase = game.phase
 
   useEffect(() => {
@@ -78,21 +84,35 @@ function Play({ session, again, home, stream, stop }: GameSessionProps & { strea
     if (pathname !== destination) navigate({ pathname: destination, search }, { replace: true })
   }, [destination, navigate, pathname, search])
 
+  const { id, actors, scenes, draw } = game
+  const completedAt = phase.kind === 'result' ? phase.completedAt : null
+  const record = useMemo<GameRecord | null>(
+    () => draw && completedAt !== null ? { id, actors, scenes, line: draw.line, completedAt } : null,
+    [actors, completedAt, draw, id, scenes],
+  )
+
   if (phase.kind !== 'result') {
     return <>
       <p className="sr-only" role="status" aria-atomic="true">{gameAnnouncement(game)}</p>
+      {unreachable && <p className="service-notice" role="alert">서버에 연결하지 못했습니다. 이 게임은 점수와 기록이 남지 않을 수 있습니다.</p>}
       {destination === drawPath ? <DrawScreen game={game} seconds={seconds} connected={stream !== null} spin={() => {
         dispatch({ type: 'draw', draw: drawGame(), now: performance.now() })
       }} /> : <RoundScreen game={game} stream={stream} seconds={seconds} remaining={remaining} />}
     </>
   }
-  if (game.draw) {
-    const record: GameRecord = {
-      id: game.id, actors: game.actors, scenes: game.scenes, line: game.draw.line, completedAt: phase.completedAt,
-    }
+  if (record) {
     const go = (path: string) => navigate({ pathname: path, search }, { replace: true })
     if (destination === winnerPath) return <Winner record={record} next={() => go(bestPath)} />
-    if (destination === bestPath) return <Best record={record} again={again} home={home} />
+    if (destination === bestPath) return <Best record={record} again={again} home={home}
+      share={() => navigate({ pathname: sharePath, search })} />
+    const back = () => navigate(-1)
+    if (destination === sharePath) {
+      const open = (pathname: string) => () => navigate({ pathname, search })
+      return <ShareMenu record={record} back={back} actor={open(shareActorPath)} winner={open(shareWinnerPath)} link={open(shareLinkPath)} />
+    }
+    if (destination === shareActorPath) return <ActorShare record={record} back={back} share={services.share} />
+    if (destination === shareWinnerPath) return <WinnerShare record={record} back={back} share={services.share} />
+    if (destination === shareLinkPath) return <LinkShare record={record} back={back} share={services.share} />
     return <Results record={record} saveFailed={phase.save === 'failed'} next={() => go(winnerPath)} />
   }
   return null
@@ -129,8 +149,10 @@ export function App() {
         setSession({ id: crypto.randomUUID(), actors })
         navigate({ pathname: cameraPath, search })
       }} />} />
-      <Route path="/leaderboard" element={<Leaderboard repository={indexedDbRecords} />} />
-      <Route path="/leaderboard/:id" element={<RecordDetail key={pathname} repository={indexedDbRecords} />} />
+      <Route path="/leaderboard" element={<Leaderboard repository={services.records} />} />
+      <Route path="/leaderboard/:id" element={<RecordDetail key={pathname} repository={services.records} />} />
+      <Route path="/game/:token" element={<SharedGame key={pathname} share={services.share} />} />
+      <Route path="/photo/:token" element={<SharedPhoto key={pathname} share={services.share} />} />
       <Route path="*" element={<Navigate to={{ pathname: '/', search }} replace />} />
     </Routes>
   )

@@ -16,7 +16,7 @@ const first: GameRecord = {
 
 it('coalesces repeat writes for the same game across effect invocations', async () => {
   const save = vi.fn(async () => undefined)
-  const write = saveOnce({ save, list: async () => [], get: async () => undefined, remove: async () => undefined })
+  const write = saveOnce({ save, deviceBoard: async () => [], publicBoard: async () => [], get: async () => undefined, remove: async () => undefined })
   const request = write(first)
   expect(write({ ...first })).toBe(request)
   await request
