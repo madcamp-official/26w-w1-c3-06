@@ -331,7 +331,8 @@ ALTER TABLE performances ENABLE ROW LEVEL SECURITY;
 - `frontend/src/game/`은 뽑기 데이터, 게임 상태 기계, 순위를 관리합니다.
 - `frontend/src/media/`는 카메라와 녹화를 처리합니다.
 - `frontend/src/screens/`와 `frontend/src/ui/`는 화면과 공통 UI를 구성합니다.
-- `frontend/src/services/`는 임시 채점과 로컬 기록 저장소를 제공합니다.
+- `frontend/src/services/`는 채점, 기록, 공유를 화면에서 분리합니다. 로컬 방식과 서버 방식이 같은 인터페이스를 따릅니다.
+- `frontend/src/share/`는 공유 사진을 브라우저에서 그립니다.
 - `frontend/public/design/`에는 Figma에서 내려받은 감정 아이콘과 벡터를 둡니다.
 - `backend/`는 백엔드를 도입할 때 추가합니다.
 
@@ -356,7 +357,19 @@ npm run build
 
 #### 프론트엔드 환경변수
 
-현재 프론트엔드에 필요한 환경변수는 없습니다. [환경변수 예시](frontend/.env.example)를 참고하세요.
+필수 환경변수는 없습니다. 기본값에서는 임시 점수를 만들고 기록을 브라우저에 저장합니다. 전체 목록은 [환경변수 예시](frontend/.env.example)를 참고하세요.
+
+| 변수 | 설명 |
+|---|---|
+| `VITE_API_MODE=server` | 게임 생성, 영상 업로드, 채점, 기록, 리더보드에 백엔드 API를 사용합니다 |
+| `VITE_SHARE_API=true` | 게임 기록 링크와 휴대폰 QR 코드를 켭니다. [공유 API 제안](docs/share-api-proposal.md)이 백엔드에 구현된 뒤 사용합니다 |
+| `API_PROXY_TARGET` | 개발 서버가 `/api` 요청을 보낼 주소입니다. 기본값은 `http://localhost:3000`입니다 |
+
+`VITE_` 변수는 빌드할 때 반영됩니다. 로컬에서 백엔드와 연결하려면 백엔드를 실행한 뒤 아래 명령을 사용합니다.
+
+```bash
+VITE_API_MODE=server npm run dev
+```
 
 #### 현재 프론트엔드 기술 스택
 
