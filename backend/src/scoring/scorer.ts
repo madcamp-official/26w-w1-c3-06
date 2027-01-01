@@ -1,6 +1,25 @@
+import type { ScorerKind } from '../contracts.js'
 import type { VideoMime } from '../media/validation.js'
 
 const MAX_COMMENT_LENGTH = 35
+
+export interface ScorerErrorOptions {
+  readonly retryable: boolean
+  readonly statusCode?: number
+  readonly cause?: unknown
+}
+
+export class ScorerError extends Error {
+  readonly retryable: boolean
+  readonly statusCode?: number
+
+  constructor(message: string, options: ScorerErrorOptions) {
+    super(message, options.cause !== undefined ? { cause: options.cause } : undefined)
+    this.name = 'ScorerError'
+    this.retryable = options.retryable
+    this.statusCode = options.statusCode
+  }
+}
 
 export interface ScorerInput {
   readonly videoPath: string
@@ -29,7 +48,7 @@ export interface WeightedScore {
 }
 
 export interface Scorer {
-  readonly kind: 'mock'
+  readonly kind: ScorerKind
   score(input: ScorerInput, signal: AbortSignal): Promise<RawScoreResult>
 }
 
