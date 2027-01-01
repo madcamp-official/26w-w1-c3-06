@@ -14,6 +14,8 @@ interface RequestOptions {
   signal?: AbortSignal
   /** Public endpoints must not register a device. */
   anonymous?: boolean
+  /** Reads the response as a file instead of JSON. */
+  binary?: boolean
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>
@@ -30,7 +32,7 @@ export function createApiClient({ base = '/api', send = (input, init) => fetch(i
   const store = () => storage ?? window.localStorage
   const remembered = () => { try { return store().getItem(tokenKey) } catch { return null } }
 
-  async function call(path: string, { method = 'GET', json, form, signal }: RequestOptions, bearer?: string) {
+  async function call(path: string, { method = 'GET', json, form, signal, binary }: RequestOptions, bearer?: string) {
     const headers = new Headers()
     if (bearer) headers.set('Authorization', `Bearer ${bearer}`)
     if (json !== undefined) headers.set('Content-Type', 'application/json')
@@ -40,6 +42,7 @@ export function createApiClient({ base = '/api', send = (input, init) => fetch(i
       const wait = Number(response.headers.get('Retry-After'))
       throw new ApiError(response.status, body?.error?.code ?? 'UNKNOWN', body?.error?.message ?? response.statusText, wait > 0 ? wait * 1000 : undefined)
     }
+    if (binary) return await response.blob() as unknown
     return response.status === 204 ? undefined : await response.json() as unknown
   }
 

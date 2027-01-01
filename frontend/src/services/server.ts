@@ -6,6 +6,7 @@ import { ApiError, type ApiClient } from './api/client'
 import type { ApiDeviceRow, ApiGame, ApiPerformance, ApiPublicRow } from './api/types'
 import type { RecordRepository } from './records'
 import type { GameStart, ScoringService, Take } from './scoring'
+import { serverShare } from './share'
 import type { Services } from './types'
 
 const pollMs = 1000
@@ -44,7 +45,7 @@ async function persist<T>(send: () => Promise<T>, signal?: AbortSignal): Promise
 
 const unknownEmotion = (name: string): Emotion => ({ id: 0, name, category: '캐릭터', color: '#6a5e8e' })
 
-export function serverServices(client: ApiClient): Services {
+export function serverServices(client: ApiClient, { sharing = false } = {}): Services {
   const starts = new Map<string, GameStart>()
   const created = new Map<string, Promise<unknown>>()
 
@@ -111,14 +112,14 @@ export function serverServices(client: ApiClient): Services {
     },
   }
 
-  function toRecord(game: ApiGame): GameRecord {
+  function toRecord(game: ApiGame, address?: (performanceId: string) => Promise<string>): GameRecord {
     const scenes = game.emotions.flatMap((name, round) => orderForRound(game.players, round).flatMap((player): Scene[] => {
       const take = game.players.find(({ id }) => id === player.id)?.performances.find(item => item.roundNo === round + 1)
       return take ? [{
         actorId: player.id,
         round,
         emotion: findEmotion(name) ?? unknownEmotion(name),
-        video: take.hasVideo ? remoteVideo(take.id) : null,
+        video: !take.hasVideo ? null : address ? { url: () => address(take.id) } : remoteVideo(take.id),
         lengthMs: 5000,
         rating: rating(take),
       }] : []
@@ -184,5 +185,5 @@ export function serverServices(client: ApiClient): Services {
     },
   }
 
-  return { scoring, records }
+  return { scoring, records, share: sharing ? serverShare(client, toRecord) : undefined }
 }
