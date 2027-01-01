@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import type { FastifyRequest } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { generateDeviceToken, hashDeviceToken } from '../src/auth.js'
 import { resolveClientIp } from '../src/routes/context.js'
 import { startServer } from '../src/server.js'
 import {
@@ -516,7 +517,18 @@ describe('deployment behavior: CF-Connecting-IP rate limiting and upload temp cl
     let started: Awaited<ReturnType<typeof startServer>> | null = null
 
     try {
+      const deviceRes = await db.pool.query<{ id: string }>(
+        'INSERT INTO devices (token_hash) VALUES ($1) RETURNING id',
+        [hashDeviceToken(generateDeviceToken())],
+      )
+      const deviceId = deviceRes.rows[0]!.id
       const gameId = randomUUID()
+      await db.pool.query(
+        `INSERT INTO games (id, device_id, line, emotions, player_count, status, scorer, consent_version)
+         VALUES ($1, $2, $3, $4, 3, 'playing', 'mock', 'v1')`,
+        [gameId, deviceId, '우리 지금 떠나야 해.', ['분노', '기쁨', '슬픔', '놀람']],
+      )
+
       const perfId = randomUUID()
       const committedDir = path.join(mediaDir, 'games', gameId)
       const committedFile = path.join(committedDir, `${perfId}.webm`)
@@ -549,6 +561,66 @@ describe('deployment behavior: CF-Connecting-IP rate limiting and upload temp cl
       const healthRes = await fetch(`${started.address}/api/health`)
       expect(healthRes.status).toBe(200)
       expect(await healthRes.json()).toEqual({ status: 'ok', db: 'ok' })
+    } finally {
+      await started?.close()
+      await rm(mediaDir, { recursive: true, force: true })
+    }
+  })
+
+  it('removes orphaned game media directories on server startup while preserving existing games and non-UUID entries', async () => {
+    const mediaDir = await mkdtemp(path.join(os.tmpdir(), 'actor-party-startup-orphans-'))
+    let started: Awaited<ReturnType<typeof startServer>> | null = null
+
+    try {
+      const deviceRes = await db.pool.query<{ id: string }>(
+        'INSERT INTO devices (token_hash) VALUES ($1) RETURNING id',
+        [hashDeviceToken(generateDeviceToken())],
+      )
+      const deviceId = deviceRes.rows[0]!.id
+      const realGameId = randomUUID()
+      const orphanGameId = randomUUID()
+      await db.pool.query(
+        `INSERT INTO games (id, device_id, line, emotions, player_count, status, scorer, consent_version)
+         VALUES ($1, $2, $3, $4, 3, 'playing', 'mock', 'v1')`,
+        [realGameId, deviceId, '지금 당장 결정해야 해.', ['분노', '기쁨', '슬픔', '놀람']],
+      )
+
+      const gamesDir = path.join(mediaDir, 'games')
+      const realFile = path.join(gamesDir, realGameId, `${randomUUID()}.webm`)
+      const realPayload = makeWebmPayload(128)
+      await mkdir(path.dirname(realFile), { recursive: true })
+      await writeFile(realFile, realPayload)
+
+      const orphanDir = path.join(gamesDir, orphanGameId)
+      await mkdir(orphanDir, { recursive: true })
+      await writeFile(path.join(orphanDir, `${randomUUID()}.webm`), makeWebmPayload(64))
+
+      const nonUuidDir = path.join(gamesDir, 'manual-backup')
+      const nonUuidNestedFile = path.join(nonUuidDir, 'note.txt')
+      const nonUuidRootFile = path.join(gamesDir, '.keep')
+      await mkdir(nonUuidDir, { recursive: true })
+      await writeFile(nonUuidNestedFile, Buffer.from('keep-dir'))
+      await writeFile(nonUuidRootFile, Buffer.from('keep-file'))
+
+      started = await startServer({
+        env: {
+          DATABASE_URL: db.databaseUrl,
+          HOST: '127.0.0.1',
+          PORT: '0',
+          MEDIA_DIR: mediaDir,
+          MEDIA_URL_SECRET: TEST_MEDIA_SECRET,
+          SCORER: 'mock',
+        },
+        logger: false,
+      })
+
+      await expect(stat(orphanDir)).rejects.toMatchObject({ code: 'ENOENT' })
+      expect((await readFile(realFile)).equals(realPayload)).toBe(true)
+      expect((await readFile(nonUuidNestedFile)).toString()).toBe('keep-dir')
+      expect((await readFile(nonUuidRootFile)).toString()).toBe('keep-file')
+
+      const healthRes = await fetch(`${started.address}/api/health`)
+      expect(healthRes.status).toBe(200)
     } finally {
       await started?.close()
       await rm(mediaDir, { recursive: true, force: true })

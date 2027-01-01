@@ -257,6 +257,63 @@ describe('MediaStorage', () => {
     const committedAfter = await readFile(storage.resolvePath(relPath))
     expect(committedAfter.equals(committedPayload)).toBe(true)
   })
+
+  it('removes orphaned UUID game directories while preserving existing games and non-UUID entries', async () => {
+    let queryCalls = 0
+    expect(
+      await storage.cleanupOrphanGameDirs(async () => {
+        queryCalls += 1
+        return new Set()
+      }),
+    ).toBe(0)
+    expect(queryCalls).toBe(0)
+
+    const existingGameId = randomUUID()
+    const orphanGameId = randomUUID()
+    const orphanUpperGameId = randomUUID().toUpperCase()
+    const gamesDir = path.join(tempRoot, 'games')
+
+    await mkdir(path.join(gamesDir, existingGameId), { recursive: true })
+    await writeFile(path.join(gamesDir, existingGameId, 'clip.webm'), makeWebmHead())
+
+    await mkdir(path.join(gamesDir, orphanGameId), { recursive: true })
+    await writeFile(path.join(gamesDir, orphanGameId, 'clip.webm'), makeWebmHead())
+
+    await mkdir(path.join(gamesDir, orphanUpperGameId), { recursive: true })
+    await writeFile(path.join(gamesDir, orphanUpperGameId, 'clip.webm'), makeWebmHead())
+
+    await mkdir(path.join(gamesDir, 'not-a-uuid-dir'), { recursive: true })
+    await writeFile(path.join(gamesDir, 'not-a-uuid-dir', 'keep.txt'), Buffer.from('keep'))
+    await writeFile(path.join(gamesDir, 'notes.txt'), Buffer.from('keep-file'))
+
+    const queriedCandidates: string[][] = []
+    const removed = await storage.cleanupOrphanGameDirs(async (candidateIds) => {
+      queriedCandidates.push([...candidateIds])
+      return new Set([existingGameId])
+    })
+
+    expect(removed).toBe(2)
+    expect(queriedCandidates).toHaveLength(1)
+    expect([...queriedCandidates[0]!].sort()).toEqual(
+      [existingGameId, orphanGameId, orphanUpperGameId.toLowerCase()].sort(),
+    )
+
+    await expect(stat(path.join(gamesDir, orphanGameId))).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(stat(path.join(gamesDir, orphanUpperGameId))).rejects.toMatchObject({
+      code: 'ENOENT',
+    })
+
+    const preservedVideo = await readFile(path.join(gamesDir, existingGameId, 'clip.webm'))
+    expect(preservedVideo.equals(makeWebmHead())).toBe(true)
+    expect((await readFile(path.join(gamesDir, 'not-a-uuid-dir', 'keep.txt'))).toString()).toBe(
+      'keep',
+    )
+    expect((await readFile(path.join(gamesDir, 'notes.txt'))).toString()).toBe('keep-file')
+
+    expect(
+      await storage.cleanupOrphanGameDirs(async () => new Set([existingGameId])),
+    ).toBe(0)
+  })
 })
 
 describe('media signing and URL redaction', () => {

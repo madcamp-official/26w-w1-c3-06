@@ -82,6 +82,20 @@ export async function startServer(options: StartServerOptions = {}): Promise<Sta
       app.log.info({ cleanedTemps }, 'Cleaned stale temporary media files')
     }
 
+    const cleanedOrphanGameDirs = await storage.cleanupOrphanGameDirs(async (candidateIds) => {
+      if (candidateIds.length === 0) {
+        return new Set()
+      }
+      const result = await pool.query<{ id: string }>(
+        'SELECT id FROM games WHERE id = ANY($1::uuid[])',
+        [candidateIds],
+      )
+      return new Set(result.rows.map((row) => row.id.toLowerCase()))
+    })
+    if (cleanedOrphanGameDirs > 0) {
+      app.log.info({ cleanedOrphanGameDirs }, 'Cleaned orphaned game media directories')
+    }
+
     await scoringQueue.recoverPending()
     const address = await app.listen({ host: config.host, port: config.port })
     return {

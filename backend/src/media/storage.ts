@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { Dirent } from 'node:fs'
 import { mkdir, open, readdir, rename, rm, unlink, type FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import type { Readable } from 'node:stream'
@@ -179,5 +180,42 @@ export class MediaStorage {
     }
     const targetDir = this.resolvePath(path.join('games', gameId))
     await rm(targetDir, { recursive: true, force: true })
+  }
+
+  async cleanupOrphanGameDirs(
+    findExistingGameIds: (candidateIds: readonly string[]) => Promise<ReadonlySet<string>>,
+  ): Promise<number> {
+    const gamesDir = path.join(this.rootDir, 'games')
+    let entries: Dirent[]
+    try {
+      entries = await readdir(gamesDir, { withFileTypes: true })
+    } catch (err) {
+      if (isEnoent(err)) {
+        return 0
+      }
+      throw err
+    }
+
+    const candidates = entries.filter(
+      (entry) => entry.isDirectory() && UUID_REGEX.test(entry.name),
+    )
+    if (candidates.length === 0) {
+      return 0
+    }
+
+    const uniqueCandidateIds = Array.from(
+      new Set(candidates.map((entry) => entry.name.toLowerCase())),
+    )
+    const existingIds = await findExistingGameIds(uniqueCandidateIds)
+    const existingLower = new Set(Array.from(existingIds, (id) => id.toLowerCase()))
+
+    let removed = 0
+    for (const entry of candidates) {
+      if (!existingLower.has(entry.name.toLowerCase())) {
+        await rm(path.join(gamesDir, entry.name), { recursive: true, force: true })
+        removed += 1
+      }
+    }
+    return removed
   }
 }
