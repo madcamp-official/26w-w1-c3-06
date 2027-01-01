@@ -47,6 +47,10 @@ export function Home({ consent, giveConsent, begin }: {
     setModal(consent ? 'setup' : 'consent')
   }
 
+  function closeSetup() {
+    setModal(null)
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!valid) return
@@ -55,7 +59,7 @@ export function Home({ consent, giveConsent, begin }: {
 
   return (
     <Stage screen={modal ? modal === 'consent' && checked ? 'consent-checked' : modal : 'home'}>
-      <div className={styles.home} inert={modal !== null}>
+      <div className={styles.home}>
         <img className={styles.lights} src={stageAsset('lights')} alt="" />
         <div className={styles.faces} aria-hidden="true">
           {faces.map(([x, y, box, size, angle], index) => (
@@ -70,49 +74,51 @@ export function Home({ consent, giveConsent, begin }: {
           {SHOW_LEADERBOARD && !modal && <Button tone="raised" size="compact" onClick={() => navigate({ pathname: '/leaderboard', search })}>리더보드</Button>}
         </div>
       </div>
-      {modal === 'consent' && (
-        <Modal title="게임을 시작하기 전에 확인해 주세요" onClose={() => setModal(null)} wide>
-          <dl className={styles.terms}>
-            <dt>녹화</dt><dd>카메라와 마이크로 연기 장면을 녹화합니다.</dd>
-            <dt>채점</dt><dd>지금은 영상 분석 없이 임시 점수와 한줄평을 만듭니다.</dd>
-            <dt>저장</dt><dd>영상과 점수를 이 브라우저에 저장합니다.</dd>
-            <dt>공개</dt><dd>이름과 점수는 전체 탭에도 표시됩니다.<br />영상은 이 컴퓨터의 기록에서만 볼 수 있습니다.</dd>
-          </dl>
-          <label className={styles.agreement}>
-            <input type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} />
-            참가자 모두 위 내용에 동의합니다
-          </label>
-          <div className={styles.dialogActions}>
-            <Button tone="light" onClick={() => setModal(null)}>취소</Button>
-            <Button tone="violet" disabled={!checked} onClick={() => { giveConsent(); setModal('setup') }}>다음</Button>
+      <Modal open={modal === 'consent'} title="게임을 시작하기 전에 확인해 주세요" onClose={closeSetup} wide>
+        <dl className={styles.terms}>
+          <dt>녹화</dt><dd>카메라와 마이크로 연기 장면을 녹화합니다.</dd>
+          <dt>채점</dt><dd>지금은 영상 분석 없이 임시 점수와 한줄평을 만듭니다.</dd>
+          <dt>저장</dt><dd>영상과 점수를 이 브라우저에 저장합니다.</dd>
+          <dt>공개</dt><dd>이름과 점수는 전체 탭에도 표시됩니다.<br />영상은 이 컴퓨터의 기록에서만 볼 수 있습니다.</dd>
+        </dl>
+        <label className={styles.agreement}>
+          <input type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} />
+          참가자 모두 위 내용에 동의합니다
+        </label>
+        <div className={styles.dialogActions}>
+          <Button tone="light" onClick={closeSetup}>취소</Button>
+          <Button tone="violet" disabled={!checked} onClick={() => { giveConsent(); setModal('setup') }}>다음</Button>
+        </div>
+      </Modal>
+      <Modal open={modal === 'setup'} title="게임 설정" onClose={closeSetup}>
+        <form className={styles.form} onSubmit={submit}>
+          <div className={styles.count}>
+            <strong>인원수</strong>
+            <div>
+              <Button tone="light" size="compact" aria-label="인원 줄이기" disabled={count === 2} onClick={() => setCount(count - 1)}>−</Button>
+              <strong aria-live="polite">{count}명</strong>
+              <Button tone="light" size="compact" aria-label="인원 늘리기" disabled={count === 4} onClick={() => setCount(count + 1)}>+</Button>
+            </div>
           </div>
-        </Modal>
-      )}
-      {modal === 'setup' && (
-        <Modal title="게임 설정" onClose={() => setModal(null)}>
-          <form className={styles.form} onSubmit={submit}>
-            <div className={styles.count}>
-              <strong>인원수</strong>
-              <div>
-                <Button tone="light" size="compact" aria-label="인원 줄이기" disabled={count === 2} onClick={() => setCount(count - 1)}>−</Button>
-                <strong aria-live="polite">{count}명</strong>
-                <Button tone="light" size="compact" aria-label="인원 늘리기" disabled={count === 4} onClick={() => setCount(count + 1)}>+</Button>
-              </div>
-            </div>
-            <div className={styles.names}>
-              {names.slice(0, count).map((name, index) => (
-                <label key={index}>
-                  배우 {index + 1}
-                  <input value={name} required maxLength={16} autoComplete="off" onChange={event => {
-                    setNames(previous => previous.map((value, position) => index === position ? event.target.value : value))
+          <div className={styles.names}>
+            {names.slice(0, count).map((name, index) => (
+              <label key={index}>
+                배우 {index + 1}
+                <input value={name} required maxLength={16} autoComplete="off"
+                  data-initial-focus={index === 0 ? '' : undefined}
+                  onChange={event => {
+                    const updated = event.currentTarget.value
+                    setNames(previous => previous.map((value, position) => index === position ? updated : value))
                   }} />
-                </label>
-              ))}
-            </div>
+              </label>
+            ))}
+          </div>
+          <div className={styles.dialogActions}>
+            <Button tone="light" onClick={closeSetup}>취소</Button>
             <Button tone="violet" type="submit" disabled={!valid}>시작</Button>
-          </form>
-        </Modal>
-      )}
+          </div>
+        </form>
+      </Modal>
     </Stage>
   )
 }
