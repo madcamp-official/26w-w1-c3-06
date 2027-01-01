@@ -96,7 +96,7 @@ export function RoundScreen({ game, stream, seconds, remaining }: {
   const header = <RoundHeader line={draw.line} emotions={draw.emotions} round={round} />
   if (phase.kind === 'intro') {
     return (
-      <Stage color={emotion.color} screen={`round-intro-${round + 1}`}>
+      <Stage title={`${round + 1}라운드 안내`} color={emotion.color} screen={`round-intro-${round + 1}`}>
         <p className={styles.roundLabel}>{round + 1}라운드</p>
         <h1 className={styles.emotionName} style={{ '--emotion-font': emotion.name.length > 5 ? '92px' : '150px' } as CSSProperties}>{emotion.name}</h1>
         <p className={styles.introLine}>{draw.line}</p>
@@ -109,7 +109,7 @@ export function RoundScreen({ game, stream, seconds, remaining }: {
   if (phase.kind === 'record' || phase.kind === 'next') {
     const recording = phase.kind === 'record'
     return (
-      <Stage screen={recording ? `record-${round + 1}` : 'next-actor'}>
+      <Stage title={`${round + 1}라운드 연기`} screen={recording ? `record-${round + 1}` : 'next-actor'}>
         {header}
         <div className={styles.take} style={{ background: recording ? emotion.color : undefined }}>
           <div className={`${styles.camera} ${!recording ? styles.nextCamera : ''}`}>
@@ -136,7 +136,7 @@ export function RoundScreen({ game, stream, seconds, remaining }: {
   const reviewing = phase.kind === 'review'
   const ranks = reviewing ? rank(scenes, sceneScore) : []
   return (
-    <Stage screen={reviewing ? 'review' : 'scoring'}>
+    <Stage title={`${round + 1}라운드 ${reviewing ? '결과' : '채점 중'}`} screen={reviewing ? 'review' : 'scoring'}>
       {header}
       {reviewing ? (
         <div className={styles.reviewTitle}>

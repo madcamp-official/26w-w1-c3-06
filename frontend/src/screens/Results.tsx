@@ -49,8 +49,8 @@ export function ActorCard({ result, place, playable = false }: { result: ActorRe
 
 export function Results({ record, next, saveFailed }: { record: GameRecord; next: () => void; saveFailed: boolean }) {
   return (
-    <Stage screen="results">
-      <div className={styles.scroll}>
+    <Stage title="배우별 연기 결과" screen="results">
+      <div className={styles.scroll} role="region" aria-label="배우별 점수와 한줄평" tabIndex={0}>
         <h1>배우별 연기 결과</h1>
         {saveFailed && <p role="status">이 브라우저에 게임 기록을 저장하지 못했습니다.</p>}
         {actorResults(record).map(result => <ActorCard key={result.actor.id} result={result} />)}

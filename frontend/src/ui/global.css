@@ -29,10 +29,37 @@ button:disabled { cursor: default; }
 a { color: inherit; }
 h1, h2, h3, p { margin: 0; }
 img { display: block; }
-:focus-visible { outline: 3px solid #f4a912; outline-offset: 4px; }
+button, a, input { scroll-margin: 12px; }
+:is(button, input, a):focus-visible {
+  outline: 3px solid var(--night);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px white;
+}
+main[tabindex="-1"]:focus { outline: none; box-shadow: none; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:where(dialog, [tabindex="0"]) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--lilac-deep) var(--night);
+}
+[tabindex="0"]:focus-visible {
+  outline: 3px solid #ffd23f;
+  outline-offset: -4px;
+}
+@media (forced-colors: active) {
+  :is(button, input, a):focus-visible { outline-color: Highlight; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

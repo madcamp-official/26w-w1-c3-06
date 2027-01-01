@@ -10,7 +10,7 @@ export function Winner({ record, next }: { record: GameRecord; next: () => void 
   const [winner, ...others] = standings
   const name = winner.item.actor.name
   return (
-    <Stage screen="winner">
+    <Stage title="종합 1위" screen="winner">
       <h1 className={styles.winnerTitle}><img src={stageAsset('winner')} alt="배우가 될 상이로다!" /></h1>
       <div className={styles.winnerVideo}><SceneVideo label={`${name}의 우승 영상`} scene={winner.item.best} play /></div>
       <section className={styles.standings}>
@@ -29,7 +29,7 @@ export function Best({ record, again, home }: { record: GameRecord; again: () =>
   const { item } = rank(record.scenes, sceneScore)[0]
   const name = record.actors.find(candidate => candidate.id === item.actorId)?.name ?? ''
   return (
-    <Stage screen="best" color={item.emotion.color}>
+    <Stage title="최고의 연기" screen="best" color={item.emotion.color}>
       <figure className={styles.bestVideo}>
         <div><SceneVideo label={`${name}의 ${item.emotion.name} 연기`} scene={item} play muted={false} mirror={false} /></div>
         <figcaption><strong>{record.line}</strong><span>다시 재생 중</span></figcaption>

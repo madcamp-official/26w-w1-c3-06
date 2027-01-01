@@ -39,7 +39,7 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
   }
 
   return (
-    <Stage screen={games && !rows.length ? 'leaderboard-empty' : all ? 'leaderboard-all' : 'leaderboard-local'}>
+    <Stage title="리더보드" screen={games && !rows.length ? 'leaderboard-empty' : all ? 'leaderboard-all' : 'leaderboard-local'}>
       <header className={styles.header}>
         <h1>리더보드</h1>
         <div className={styles.tabs} role="group" aria-label="기록 범위">
@@ -48,6 +48,7 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
         </div>
         <Button tone="raised" size="compact" onClick={() => navigate({ pathname: '/', search })}>처음으로</Button>
       </header>
+      {!games && !failed && <p className={styles.empty} role="status">기록을 불러오고 있습니다.</p>}
       {failed && <p className={styles.empty} role="status">기록을 불러오지 못했습니다.</p>}
       {games && !rows.length && <section className={styles.empty}>
         <img src={emotionIcon(curious)} width="200" height="200" alt="" />
@@ -67,7 +68,7 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
                   </div>
                   <div className={styles.podiumMeta}>
                     <img src={stageAsset(`podium-${place}`)} alt="" />
-                    <span className={styles.srOnly}>{place}위</span>
+                    <span className="sr-only">{place}위</span>
                     <strong>{item.name}</strong><b>{item.total}점</b>
                     <p>{item.line}</p>
                     <time dateTime={new Date(item.completedAt).toISOString()}>{shortDate.format(item.completedAt)}</time>
@@ -79,7 +80,7 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
                 : <article key={rowKey(item, index)} className={styles.podiumEntry} data-slot={index}>{body}</article>
             })}
           </section>
-          <ol className={styles.list} start={4}>
+          <ol className={styles.list} start={4} aria-label="4번째 기록부터" tabIndex={all && rows.length > 3 ? 0 : undefined}>
             {rows.slice(3).map(({ item, place }, index) => {
               const body = <><b>{place}위</b><strong>{item.name}</strong><span>{item.line} · {shortDate.format(item.completedAt)}</span><b>{item.total}점</b></>
               return <li key={rowKey(item, index)}>

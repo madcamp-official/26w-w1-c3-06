@@ -30,7 +30,7 @@ export function RecordDetail({ repository }: { repository: RecordRepository }) {
   }, [id, repository])
 
   if (record === null) return <Navigate to={{ pathname: '/leaderboard', search }} replace />
-  if (!record) return <Stage screen="detail">{null}</Stage>
+  if (!record) return <Stage title="기록 상세" screen="detail"><p className={resultStyles.scroll} role="status">기록을 불러오고 있습니다.</p></Stage>
   const standings = rank(actorResults(record).sort((a, b) => a.lastTake - b.lastTake), result => result.total)
   const close = () => { if (!busy) setConfirm(false) }
 
@@ -48,8 +48,8 @@ export function RecordDetail({ repository }: { repository: RecordRepository }) {
   }
 
   return (
-    <Stage screen={confirm ? 'delete-confirm' : 'detail'}>
-      <div className={resultStyles.scroll} inert={confirm}>
+    <Stage title={confirm ? '기록 삭제' : '기록 상세'} screen={confirm ? 'delete-confirm' : 'detail'}>
+      <div className={resultStyles.scroll} role="region" aria-label="게임 기록" tabIndex={0}>
         <header className={styles.header}>
           <div>
             <h1>{record.line}</h1>

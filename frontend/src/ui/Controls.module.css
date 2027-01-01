@@ -19,7 +19,7 @@
 }
 .button:hover:not(:disabled) { filter: brightness(1.055); }
 .button:active:not(:disabled) { transform: translateY(6px); box-shadow: 0 0 0 var(--button-edge); }
-.button:disabled { --button-face: var(--input); --button-edge: #dfd4f8; --button-ink: #8d7eac; }
+.button:disabled { --button-face: var(--input); --button-edge: #dfd4f8; --button-ink: #73648e; }
 .violet { --button-face: var(--violet); --button-edge: #35108a; --button-ink: white; }
 .raised { --button-face: var(--raised); --button-edge: #2a0c70; --button-ink: white; }
 .light { --button-face: var(--lilac); --button-edge: var(--lilac-deep); }

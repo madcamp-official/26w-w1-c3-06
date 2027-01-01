@@ -19,7 +19,7 @@ function Reel({ index, result, spinning }: { index: number; result?: Emotion; sp
         </div>
       ) : result ? (
         <><div className={styles.disc}><img src={emotionIcon(result)} alt="" /></div><strong>{result.name}</strong></>
-      ) : <span aria-label="뽑기 전">?</span>}
+      ) : <span aria-hidden="true">?</span>}
     </div>
   )
 }
@@ -32,7 +32,7 @@ export function DrawScreen({ game, seconds, spin }: { game: Game; seconds: numbe
   const draw = game.draw
   if (started && draw) {
     return (
-      <Stage screen="game-start">
+      <Stage title="게임 시작" screen="game-start">
         <h1 className={styles.startTitle}><img src={stageAsset('start')} alt="게임 시작!" /></h1>
         <p className={styles.startLine}>{draw.line}</p>
         <div className={styles.startFaces} aria-hidden="true">
@@ -42,7 +42,7 @@ export function DrawScreen({ game, seconds, spin }: { game: Game; seconds: numbe
     )
   }
   return (
-    <Stage screen={ready ? 'draw-result' : spinning ? 'draw-spin' : 'draw'}>
+    <Stage title="대사와 감정 뽑기" screen={ready ? 'draw-result' : spinning ? 'draw-spin' : 'draw'}>
       <h1 className={styles.title}>{ready ? '이 대사를 네 가지 감정으로 연기합니다' : spinning ? '대사와 감정을 고르고 있습니다' : '어떤 연기를 하게 될까요?'}</h1>
       <img className={`${styles.lever} ${spinning || ready ? styles.pulled : ''}`} src={stageAsset('lever')} alt="" />
       <div className={styles.machine}>
