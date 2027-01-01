@@ -5,13 +5,21 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { generateDeviceToken, hashDeviceToken } from '../src/auth.js'
+import { gameDetailResponseSchema } from '../src/contracts.js'
 import { MediaStorage } from '../src/media/storage.js'
 import { GEMINI_PROMPT_VERSION, GEMINI_SYSTEM_PROMPT } from '../src/scoring/gemini-prompts.js'
 import { GEMINI_PROPERTY_ORDER, type GeminiEvaluation } from '../src/scoring/gemini-score.js'
 import { DEFAULT_GEMINI_MODEL, GeminiScorer } from '../src/scoring/gemini-scorer.js'
 import { ScoringQueue } from '../src/scoring/queue.js'
 import { ScorerError } from '../src/scoring/scorer.js'
-import { makeWebmPayload } from './helpers/api.js'
+import {
+  authHeaders,
+  buildMultipartPayload,
+  createTestApp,
+  makeCreateGameBody,
+  makeWebmPayload,
+  registerDevice,
+} from './helpers/api.js'
 import { createTestDatabase, type TestDatabase } from './helpers/pg.js'
 
 const TEST_API_KEY = 'secret-gemini-key-do-not-leak-123456'
@@ -627,6 +635,74 @@ describe('GeminiScorer through ScoringQueue and real PostgreSQL', () => {
 
       expect(calls).toBe(1)
     } finally {
+      await server.close()
+    }
+  })
+
+  it('scores an uploaded round end-to-end through Fastify API with scorer=gemini', async () => {
+    const server = await startFakeGeminiServer(() => ({
+      status: 200,
+      body: makeSuccessEnvelope(),
+    }))
+    const testApp = await createTestApp({
+      pool: db.pool,
+      databaseUrl: db.databaseUrl,
+      scorerKind: 'gemini',
+      geminiApiKey: TEST_API_KEY,
+      scorer: new GeminiScorer({
+        apiKey: TEST_API_KEY,
+        model: 'gemini-4-hydrogen',
+        baseUrl: server.baseUrl,
+      }),
+      scoringQueueOptions: { retryDelayMs: 10 },
+    })
+
+    try {
+      const token = await registerDevice(testApp)
+      const body = makeCreateGameBody(3, {
+        emotions: ['기쁨', '슬픔', '화남', '공포'],
+      })
+      const createRes = await testApp.request({
+        method: 'POST',
+        url: '/api/games',
+        headers: authHeaders(token),
+        payload: body,
+      })
+      expect(createRes.statusCode).toBe(201)
+
+      const mp = buildMultipartPayload([
+        { name: 'video', filename: 'clip.webm', contentType: 'video/webm', content: makeWebmPayload(128) },
+      ])
+      const uploadRes = await testApp.request({
+        method: 'PUT',
+        url: `/api/games/${body.id}/players/${body.players[0]!.id}/rounds/1`,
+        headers: { ...authHeaders(token), 'content-type': mp.contentType },
+        payload: mp.body,
+      })
+      expect(uploadRes.statusCode).toBe(202)
+
+      await testApp.scoringQueue.waitForIdle()
+
+      const detailRes = await testApp.request({
+        method: 'GET',
+        url: `/api/games/${body.id}`,
+        headers: authHeaders(token),
+      })
+      expect(detailRes.statusCode).toBe(200)
+      const detail = gameDetailResponseSchema.parse(detailRes.json())
+      expect(detail.scorer).toBe('gemini')
+      expect(detail.players[0]!.performances[0]).toMatchObject({
+        status: 'scored',
+        faceScore: 40,
+        voiceScore: 22,
+        actingScore: 16,
+        score: 78,
+        comment: '환한 웃음과 밝은 목소리가 잘 어우러져요.',
+        model: 'gemini-4-hydrogen',
+        promptVersion: 'gemini-v1',
+      })
+    } finally {
+      await testApp.close()
       await server.close()
     }
   })

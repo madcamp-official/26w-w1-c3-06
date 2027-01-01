@@ -10,8 +10,10 @@ import type { AppConfig } from '../../src/config.js'
 import {
   createDeviceResponseSchema,
   type CreateGameRequest,
+  type ScorerKind,
 } from '../../src/contracts.js'
 import type { RateLimitConfig, RateLimiter } from '../../src/rate-limit.js'
+import { DEFAULT_GEMINI_MODEL } from '../../src/scoring/gemini-scorer.js'
 import { MockScorer } from '../../src/scoring/mock-scorer.js'
 import type { Scorer } from '../../src/scoring/scorer.js'
 
@@ -195,6 +197,9 @@ export interface CreateTestAppOptions {
   readonly databaseUrl: string
   readonly mediaDir?: string
   readonly scorer?: Scorer
+  readonly scorerKind?: ScorerKind
+  readonly geminiApiKey?: string
+  readonly geminiModel?: string
   readonly dailyScoringLimit?: number
   readonly publicLeaderboardIncludeMock?: boolean
   readonly trustProxy?: boolean | number
@@ -205,6 +210,7 @@ export interface CreateTestAppOptions {
     readonly maxConcurrency?: number
     readonly timeoutMs?: number
     readonly maxRetries?: number
+    readonly retryDelayMs?: number
   }
   readonly logger?: FastifyServerOptions['logger']
   readonly now?: () => number
@@ -229,7 +235,9 @@ export async function createTestApp(options: CreateTestAppOptions): Promise<Test
     host: '127.0.0.1',
     mediaDir,
     mediaUrlSecret: TEST_MEDIA_SECRET,
-    scorer: 'mock',
+    scorer: options.scorerKind ?? options.scorer?.kind ?? 'mock',
+    geminiApiKey: options.geminiApiKey,
+    geminiModel: options.geminiModel ?? DEFAULT_GEMINI_MODEL,
     publicLeaderboardIncludeMock: options.publicLeaderboardIncludeMock ?? false,
     dailyScoringLimit: options.dailyScoringLimit ?? 500,
     trustProxy: options.trustProxy ?? false,

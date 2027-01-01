@@ -1,4 +1,6 @@
 import path from 'node:path'
+import type { ScorerKind } from './contracts.js'
+import { DEFAULT_GEMINI_MODEL } from './scoring/gemini-scorer.js'
 
 export interface AppConfig {
   readonly databaseUrl: string
@@ -6,7 +8,9 @@ export interface AppConfig {
   readonly host: string
   readonly mediaDir: string
   readonly mediaUrlSecret: string
-  readonly scorer: 'mock'
+  readonly scorer: ScorerKind
+  readonly geminiApiKey: string | undefined
+  readonly geminiModel: string
   readonly publicLeaderboardIncludeMock: boolean
   readonly dailyScoringLimit: number
   readonly trustProxy: boolean | number
@@ -21,6 +25,7 @@ export class ConfigError extends Error {
 }
 
 const STRICT_NON_NEGATIVE_INT = /^\d+$/
+const VALID_GEMINI_MODEL = /^[a-zA-Z0-9._-]+$/
 
 function parseDatabaseUrl(raw: string | undefined): string {
   const value = raw?.trim()
@@ -78,14 +83,34 @@ function parseMediaUrlSecret(raw: string | undefined): string {
   return raw
 }
 
-function parseScorer(raw: string | undefined): 'mock' {
+function parseScorer(raw: string | undefined): ScorerKind {
   if (raw === undefined) {
     return 'mock'
   }
-  if (raw !== 'mock') {
-    throw new ConfigError(`SCORER must be "mock" (received ${JSON.stringify(raw)})`)
+  if (raw === 'mock' || raw === 'gemini') {
+    return raw
   }
-  return 'mock'
+  throw new ConfigError(`SCORER must be "mock" or "gemini" (received ${JSON.stringify(raw)})`)
+}
+
+function parseGeminiApiKey(raw: string | undefined, scorer: ScorerKind): string | undefined {
+  const trimmed = raw?.trim()
+  const key = trimmed && trimmed.length > 0 ? trimmed : undefined
+  if (scorer === 'gemini' && key === undefined) {
+    throw new ConfigError('GEMINI_API_KEY is required when SCORER is "gemini"')
+  }
+  return key
+}
+
+function parseGeminiModel(raw: string | undefined): string {
+  if (raw === undefined || raw.trim().length === 0) {
+    return DEFAULT_GEMINI_MODEL
+  }
+  const value = raw.trim()
+  if (!VALID_GEMINI_MODEL.test(value)) {
+    throw new ConfigError('GEMINI_MODEL must contain only letters, digits, ".", "_", or "-"')
+  }
+  return value
 }
 
 function parseStrictBoolean(name: string, raw: string | undefined, defaultValue: boolean): boolean {
@@ -135,13 +160,16 @@ function parseTrustProxy(raw: string | undefined): boolean | number {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const scorer = parseScorer(env.SCORER)
   return {
     databaseUrl: parseDatabaseUrl(env.DATABASE_URL),
     port: parsePort(env.PORT),
     host: parseHost(env.HOST),
     mediaDir: parseMediaDir(env.MEDIA_DIR),
     mediaUrlSecret: parseMediaUrlSecret(env.MEDIA_URL_SECRET),
-    scorer: parseScorer(env.SCORER),
+    scorer,
+    geminiApiKey: parseGeminiApiKey(env.GEMINI_API_KEY, scorer),
+    geminiModel: parseGeminiModel(env.GEMINI_MODEL),
     publicLeaderboardIncludeMock: parseStrictBoolean(
       'PUBLIC_LEADERBOARD_INCLUDE_MOCK',
       env.PUBLIC_LEADERBOARD_INCLUDE_MOCK,
