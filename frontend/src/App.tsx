@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { drawGame } from './game/draw'
 import type { Actor, GameRecord } from './game/machine'
@@ -80,10 +80,12 @@ export function App() {
   const [consent, setConsent] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
   const insideGame = gamePaths.has(pathname)
+  const previouslyInside = useRef(false)
 
   useEffect(() => {
-    if (!insideGame && session) setSession(null)
-  }, [insideGame, session])
+    if (!insideGame && previouslyInside.current) setSession(null)
+    previouslyInside.current = insideGame
+  }, [insideGame])
 
   if (insideGame) {
     if (!session) return <Navigate to={{ pathname: '/', search }} replace />
