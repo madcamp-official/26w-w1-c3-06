@@ -180,7 +180,7 @@ describe('eval-gemini measurement tool', () => {
         expect(rec.status).toBe('ok')
         if (rec.status === 'ok') {
           expect(rec.model).toBe('gemini-3.5-flash-lite')
-          expect(rec.promptVersion).toBe('gemini-v1')
+          expect(rec.promptVersion).toBe('gemini-v2')
           expect(rec.usage.totalTokenCount).toBe(1160)
           expect(rec.weighted.score).toBeGreaterThan(0)
         }

@@ -423,6 +423,7 @@ npm run build
 | `SCORER` | 선택 | `mock` | 채점기 구현체 (`"mock"` 또는 `"gemini"`) |
 | `GEMINI_API_KEY` | 조건부 필수 | 없음 | Gemini API 키 (`SCORER=gemini`일 때 필수, 빈 문자열은 미설정으로 처리) |
 | `GEMINI_MODEL` | 선택 | `gemini-4-hydrogen` | `SCORER=gemini`일 때 사용할 Gemini 모델 ID |
+| `GEMINI_SAMPLES` | 선택 | `1` | `SCORER=gemini`일 때 연기 1건당 동시 채점 샘플 수 (`"1"` 또는 `"3"`, `3`이면 총점 중앙값 결과 채택) |
 | `PUBLIC_LEADERBOARD_INCLUDE_MOCK` | 선택 | `false` | 전체 리더보드(`scope=all`)에 mock 게임 포함 여부 (`"true"` 또는 `"false"`) |
 | `DAILY_SCORING_LIMIT` | 선택 | `500` | UTC 기준 일일 최대 채점 실행 횟수 (`1` 이상 정수) |
 | `TRUST_PROXY` | 선택 | `false` | Fastify `trustProxy` 설정 (`"false"`, `"true"`, 또는 0 이상 홉 수 정수) |

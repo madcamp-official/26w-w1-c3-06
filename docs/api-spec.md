@@ -75,11 +75,12 @@
 
 ### 채점 점수 계산
 
-- `SCORER` 환경변수로 채점기(`"mock"` 기본값 또는 `"gemini"`)를 선택합니다. `SCORER=gemini`일 때만 `GEMINI_API_KEY`가 필수이며, `GEMINI_MODEL`(기본값 `gemini-4-hydrogen`)과 `promptVersion="gemini-v1"`을 사용합니다.
+- `SCORER` 환경변수로 채점기(`"mock"` 기본값 또는 `"gemini"`)를 선택합니다. `SCORER=gemini`일 때만 `GEMINI_API_KEY`가 필수이며, `GEMINI_MODEL`(기본값 `gemini-4-hydrogen`)과 `promptVersion="gemini-v2"`를 사용합니다.
+- `GEMINI_SAMPLES` 환경변수(`"1"` 기본값 또는 `"3"`)로 연기 1건당 Gemini 동시 채점 샘플 수를 설정할 수 있습니다. `GEMINI_SAMPLES=3`이면 동일 영상을 최대 3회 동시에 채점하고, 점수를 평균 내지 않고 총점 기준 중앙값(일부만 성공해 2건이 수신된 경우 낮은 쪽 중앙값, 1건만 성공한 경우 해당 결과)의 점수와 한줄평을 통째로 채택합니다. 시도 제한 시간 만료 전(기본 27초 시점)까지 수신된 성공 결과가 있으면 남은 요청을 중단하고 해당 결과를 우선 사용합니다.
 - 채점기가 반환하는 원점수 `face`, `voice`, `acting`은 `0` 이상 `10` 이하의 유한한 실수여야 합니다.
 - 각 항목은 가중치를 먼저 곱한 뒤 반올림(`Math.round(raw * weight)`)합니다. `faceScore = Math.round(face * 5)`(0~50), `voiceScore = Math.round(voice * 3)`(0~30), `actingScore = Math.round(acting * 2)`(0~20)이며 합계 `score`는 세 점수의 합(0~100)입니다.
 - 한줄평(`comment`)은 앞뒤 공백을 제거한 뒤 최대 35개의 유니코드 코드 포인트로 자릅니다.
-- `SCORER=gemini`는 시도당 20초 제한 시간을 적용하며, HTTP `429`와 `5xx`는 약 1초 대기 후 1회 재시도하고 `400`/`401`/`403` 및 차단·비정상 응답은 재시도하지 않고 `failed` 처리합니다.
+- `SCORER=gemini`는 시도당 30초 제한 시간을 적용하며, HTTP `429`와 `5xx`, 형식 오류·빈 응답·스키마 불일치 JSON 응답, 그리고 `MAX_TOKENS`/`MALFORMED_RESPONSE`/`OTHER`/`RECITATION` 종료 사유는 약 1초 대기 후 1회 재시도합니다. 반면 `400`/`401`/`403` 및 안전 차단(`SAFETY`, `PROHIBITED_CONTENT`, `BLOCKLIST`, `SPII`, `promptFeedback.blockReason`), 후보 없음, 비정상 API 봉투 응답은 재시도하지 않고 `failed` 처리합니다.
 
 ### 로그 마스킹 정책
 

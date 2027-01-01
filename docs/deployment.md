@@ -64,6 +64,7 @@ openssl rand -hex 32
 | `SCORER` | 선택 | `mock` | 채점기 구현체 (`mock` 또는 `gemini`) |
 | `GEMINI_API_KEY` | 조건부 필수 | 없음 | `SCORER=gemini`일 때 필수인 Gemini API 키 |
 | `GEMINI_MODEL` | 선택 | `gemini-4-hydrogen` | `SCORER=gemini`일 때 사용할 Gemini 모델 ID |
+| `GEMINI_SAMPLES` | 선택 | `1` | `SCORER=gemini`일 때 연기 1건당 동시 채점 샘플 수 (`1` 또는 `3`) |
 | `PUBLIC_LEADERBOARD_INCLUDE_MOCK` | 선택 | `false` | 모의 채점 결과 공개 여부 (`true` 또는 `false`) |
 | `DAILY_SCORING_LIMIT` | 선택 | `500` | UTC 일일 최대 채점 횟수 (1 이상 정수) |
 

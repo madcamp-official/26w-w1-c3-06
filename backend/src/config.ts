@@ -1,6 +1,10 @@
 import path from 'node:path'
 import type { ScorerKind } from './contracts.js'
-import { DEFAULT_GEMINI_MODEL } from './scoring/gemini-scorer.js'
+import {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_GEMINI_SAMPLES,
+  type GeminiSamples,
+} from './scoring/gemini-scorer.js'
 
 export interface AppConfig {
   readonly databaseUrl: string
@@ -11,6 +15,7 @@ export interface AppConfig {
   readonly scorer: ScorerKind
   readonly geminiApiKey: string | undefined
   readonly geminiModel: string
+  readonly geminiSamples: GeminiSamples
   readonly publicLeaderboardIncludeMock: boolean
   readonly dailyScoringLimit: number
   readonly trustProxy: boolean | number
@@ -113,6 +118,19 @@ function parseGeminiModel(raw: string | undefined): string {
   return value
 }
 
+function parseGeminiSamples(raw: string | undefined): GeminiSamples {
+  if (raw === undefined) {
+    return DEFAULT_GEMINI_SAMPLES
+  }
+  if (raw === '1') {
+    return 1
+  }
+  if (raw === '3') {
+    return 3
+  }
+  throw new ConfigError('GEMINI_SAMPLES must be "1" or "3"')
+}
+
 function parseStrictBoolean(name: string, raw: string | undefined, defaultValue: boolean): boolean {
   if (raw === undefined) {
     return defaultValue
@@ -170,6 +188,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     scorer,
     geminiApiKey: parseGeminiApiKey(env.GEMINI_API_KEY, scorer),
     geminiModel: parseGeminiModel(env.GEMINI_MODEL),
+    geminiSamples: parseGeminiSamples(env.GEMINI_SAMPLES),
     publicLeaderboardIncludeMock: parseStrictBoolean(
       'PUBLIC_LEADERBOARD_INCLUDE_MOCK',
       env.PUBLIC_LEADERBOARD_INCLUDE_MOCK,

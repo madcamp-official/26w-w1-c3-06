@@ -9,7 +9,13 @@ import { gameDetailResponseSchema } from '../src/contracts.js'
 import { MediaStorage } from '../src/media/storage.js'
 import { GEMINI_PROMPT_VERSION, GEMINI_SYSTEM_PROMPT } from '../src/scoring/gemini-prompts.js'
 import { GEMINI_PROPERTY_ORDER, type GeminiEvaluation } from '../src/scoring/gemini-score.js'
-import { DEFAULT_GEMINI_MODEL, GeminiScorer } from '../src/scoring/gemini-scorer.js'
+import {
+  DEFAULT_GEMINI_MODEL,
+  GEMINI_SAMPLE_DEADLINE_MS,
+  GEMINI_TIMEOUT_MS,
+  GeminiScorer,
+  selectMedianSample,
+} from '../src/scoring/gemini-scorer.js'
 import { ScoringQueue } from '../src/scoring/queue.js'
 import { ScorerError } from '../src/scoring/scorer.js'
 import {
@@ -261,23 +267,14 @@ describe('GeminiScorer HTTP contract and error handling', () => {
     expect('연기 기준' in userPayload).toBe(false)
   })
 
-  it('treats blocked prompts, non-STOP finishReason, empty responses, invalid JSON, and schema mismatches as non-retryable failures', async () => {
-    const failurePayloads: Array<{ name: string; body: string }> = [
-      {
-        name: 'prompt blocked',
-        body: JSON.stringify({ promptFeedback: { blockReason: 'SAFETY' } }),
-      },
-      {
-        name: 'non-STOP finishReason',
-        body: JSON.stringify({
-          candidates: [
-            {
-              content: { parts: [{ text: JSON.stringify(makeEvaluation()) }] },
-              finishReason: 'SAFETY',
-            },
-          ],
-        }),
-      },
+  it('exposes 30s attempt timeout and 27s sample deadline constants', () => {
+    expect(GEMINI_TIMEOUT_MS).toBe(30_000)
+    expect(GEMINI_SAMPLE_DEADLINE_MS).toBe(27_000)
+    expect(GEMINI_SAMPLE_DEADLINE_MS).toBeLessThan(GEMINI_TIMEOUT_MS)
+  })
+
+  it('treats retryable model-output errors (MAX_TOKENS, MALFORMED_RESPONSE, OTHER, RECITATION, empty text, thought-only, invalid JSON, schema violation) as retryable', async () => {
+    const retryablePayloads: Array<{ name: string; body: string }> = [
       {
         name: 'MAX_TOKENS finishReason',
         body: JSON.stringify({
@@ -290,8 +287,37 @@ describe('GeminiScorer HTTP contract and error handling', () => {
         }),
       },
       {
-        name: 'empty candidates',
-        body: JSON.stringify({ candidates: [] }),
+        name: 'MALFORMED_RESPONSE finishReason',
+        body: JSON.stringify({
+          candidates: [
+            {
+              content: { parts: [{ text: JSON.stringify(makeEvaluation()) }] },
+              finishReason: 'MALFORMED_RESPONSE',
+            },
+          ],
+        }),
+      },
+      {
+        name: 'OTHER finishReason',
+        body: JSON.stringify({
+          candidates: [
+            {
+              content: { parts: [{ text: JSON.stringify(makeEvaluation()) }] },
+              finishReason: 'OTHER',
+            },
+          ],
+        }),
+      },
+      {
+        name: 'RECITATION finishReason',
+        body: JSON.stringify({
+          candidates: [
+            {
+              content: { parts: [{ text: JSON.stringify(makeEvaluation()) }] },
+              finishReason: 'RECITATION',
+            },
+          ],
+        }),
       },
       {
         name: 'empty response text',
@@ -324,13 +350,68 @@ describe('GeminiScorer HTTP contract and error handling', () => {
           ],
         }),
       },
+    ]
+
+    for (const testCase of retryablePayloads) {
+      const scorer = new GeminiScorer({
+        apiKey: TEST_API_KEY,
+        fetchImpl: async () => new Response(testCase.body, { status: 200 }),
+      })
+
+      let caught: unknown
+      try {
+        await scorer.score(
+          { videoPath, videoMime: 'video/webm', line: '대사', emotion: '기쁨' },
+          new AbortController().signal,
+        )
+      } catch (err) {
+        caught = err
+      }
+
+      expect(caught, `case: ${testCase.name}`).toBeInstanceOf(ScorerError)
+      expect((caught as ScorerError).retryable, `case: ${testCase.name}`).toBe(true)
+    }
+  })
+
+  it('treats safety blocks, PROHIBITED_CONTENT, empty candidates, and invalid envelope JSON as non-retryable failures', async () => {
+    const nonRetryablePayloads: Array<{ name: string; body: string }> = [
+      {
+        name: 'prompt blocked SAFETY',
+        body: JSON.stringify({ promptFeedback: { blockReason: 'SAFETY' } }),
+      },
+      {
+        name: 'SAFETY finishReason',
+        body: JSON.stringify({
+          candidates: [
+            {
+              content: { parts: [{ text: JSON.stringify(makeEvaluation()) }] },
+              finishReason: 'SAFETY',
+            },
+          ],
+        }),
+      },
+      {
+        name: 'PROHIBITED_CONTENT finishReason',
+        body: JSON.stringify({
+          candidates: [
+            {
+              content: { parts: [{ text: JSON.stringify(makeEvaluation()) }] },
+              finishReason: 'PROHIBITED_CONTENT',
+            },
+          ],
+        }),
+      },
+      {
+        name: 'empty candidates',
+        body: JSON.stringify({ candidates: [] }),
+      },
       {
         name: 'invalid envelope JSON',
         body: '<html>502</html>',
       },
     ]
 
-    for (const testCase of failurePayloads) {
+    for (const testCase of nonRetryablePayloads) {
       const scorer = new GeminiScorer({
         apiKey: TEST_API_KEY,
         fetchImpl: async () => new Response(testCase.body, { status: 200 }),
@@ -425,6 +506,345 @@ describe('GeminiScorer HTTP contract and error handling', () => {
     }
     expect(caught).toBeInstanceOf(ScorerError)
     expect((caught as ScorerError).retryable).toBe(true)
+  })
+
+  it('selectMedianSample selects middle of 3, lower median of 2, sole of 1, and breaks ties by sampleIndex', () => {
+    expect(
+      selectMedianSample([
+        { sampleIndex: 0, totalScore: 90, result: 'high' },
+        { sampleIndex: 1, totalScore: 40, result: 'low' },
+        { sampleIndex: 2, totalScore: 70, result: 'mid' },
+      ]),
+    ).toBe('mid')
+
+    expect(
+      selectMedianSample([
+        { sampleIndex: 0, totalScore: 85, result: 'higher' },
+        { sampleIndex: 1, totalScore: 55, result: 'lower' },
+      ]),
+    ).toBe('lower')
+
+    expect(selectMedianSample([{ sampleIndex: 2, totalScore: 60, result: 'only' }])).toBe('only')
+
+    expect(
+      selectMedianSample([
+        { sampleIndex: 2, totalScore: 70, result: 'third' },
+        { sampleIndex: 0, totalScore: 70, result: 'first' },
+        { sampleIndex: 1, totalScore: 70, result: 'second' },
+      ]),
+    ).toBe('second')
+  })
+
+  it('multi-sample (samples=3): runs 3 concurrent requests with one shared payload and selects middle total score whole without averaging', async () => {
+    // Low: face=2, voice=2, acting=2 -> weighted=20
+    const lowEval = makeEvaluation({
+      faceFit: 1,
+      faceClarity: 1,
+      faceControl: 1,
+      voiceFit: 1,
+      voiceDynamics: 1,
+      harmony: 1,
+      immersion: 1,
+      comment: '낮은 점수 한줄평이에요.',
+    })
+    // Mid: face=6, voice=8, acting=4 -> weighted=30+24+8=62
+    const midEval = makeEvaluation({
+      faceFit: 3,
+      faceClarity: 3,
+      faceControl: 3,
+      voiceFit: 4,
+      voiceDynamics: 4,
+      harmony: 2,
+      immersion: 2,
+      comment: '중간 점수 한줄평이에요.',
+    })
+    // High: face=10, voice=10, acting=10 -> weighted=100
+    const highEval = makeEvaluation({
+      faceFit: 5,
+      faceClarity: 5,
+      faceControl: 5,
+      voiceFit: 5,
+      voiceDynamics: 5,
+      harmony: 5,
+      immersion: 5,
+      comment: '높은 점수 한줄평이에요.',
+    })
+
+    const responses = [highEval, lowEval, midEval]
+    const bodies: unknown[] = []
+    let inFlight = 0
+    let maxInFlight = 0
+    let callIndex = 0
+    let releaseAll!: () => void
+    const barrier = new Promise<void>((resolve) => {
+      releaseAll = resolve
+    })
+
+    const scorer = new GeminiScorer({
+      apiKey: TEST_API_KEY,
+      samples: 3,
+      fetchImpl: async (_url, init) => {
+        const idx = callIndex++
+        bodies.push(init?.body)
+        inFlight += 1
+        maxInFlight = Math.max(maxInFlight, inFlight)
+        if (inFlight === 3) {
+          releaseAll()
+        }
+        await barrier
+        inFlight -= 1
+        return new Response(JSON.stringify(makeSuccessEnvelope(responses[idx]!)), { status: 200 })
+      },
+    })
+
+    expect(scorer.samples).toBe(3)
+    const detailed = await scorer.scoreDetailed(
+      { videoPath, videoMime: 'video/webm', line: '대사', emotion: '기쁨' },
+      new AbortController().signal,
+    )
+
+    expect(callIndex).toBe(3)
+    expect(maxInFlight).toBe(3)
+    // Shared serialized string reference proves video was read and JSON serialized once.
+    expect(bodies[0]).toBe(bodies[1])
+    expect(bodies[1]).toBe(bodies[2])
+    expect(detailed.raw).toEqual({
+      face: 6,
+      voice: 8,
+      acting: 4,
+      comment: '중간 점수 한줄평이에요.',
+      model: DEFAULT_GEMINI_MODEL,
+      promptVersion: 'gemini-v2',
+    })
+    expect(detailed.evaluation).toEqual(midEval)
+  })
+
+  it('multi-sample (samples=3): picks lower median when 2 succeed and 1 fails, and uses sole success when 2 fail', async () => {
+    const lowerEval = makeEvaluation({
+      faceFit: 2,
+      faceClarity: 2,
+      faceControl: 2,
+      voiceFit: 2,
+      voiceDynamics: 2,
+      harmony: 2,
+      immersion: 2,
+      comment: '낮은 쪽 중앙값 한줄평이에요.',
+    })
+    const higherEval = makeEvaluation({
+      faceFit: 5,
+      faceClarity: 5,
+      faceControl: 5,
+      voiceFit: 5,
+      voiceDynamics: 5,
+      harmony: 5,
+      immersion: 5,
+      comment: '높은 쪽 한줄평이에요.',
+    })
+
+    let callCount = 0
+    const twoSuccessScorer = new GeminiScorer({
+      apiKey: TEST_API_KEY,
+      samples: 3,
+      fetchImpl: async () => {
+        const idx = callCount++
+        if (idx === 0) {
+          return new Response(JSON.stringify(makeSuccessEnvelope(higherEval)), { status: 200 })
+        }
+        if (idx === 1) {
+          return new Response(JSON.stringify({ error: { message: 'busy' } }), { status: 503 })
+        }
+        return new Response(JSON.stringify(makeSuccessEnvelope(lowerEval)), { status: 200 })
+      },
+    })
+
+    const twoResult = await twoSuccessScorer.scoreDetailed(
+      { videoPath, videoMime: 'video/webm', line: '대사', emotion: '기쁨' },
+      new AbortController().signal,
+    )
+    expect(twoResult.raw.comment).toBe('낮은 쪽 중앙값 한줄평이에요.')
+    expect(twoResult.raw.face).toBe(4)
+
+    let singleCount = 0
+    const oneSuccessScorer = new GeminiScorer({
+      apiKey: TEST_API_KEY,
+      samples: 3,
+      fetchImpl: async () => {
+        const idx = singleCount++
+        if (idx === 1) {
+          return new Response(JSON.stringify(makeSuccessEnvelope(higherEval)), { status: 200 })
+        }
+        return new Response(JSON.stringify({ error: { message: 'limit' } }), { status: 429 })
+      },
+    })
+
+    const oneResult = await oneSuccessScorer.scoreDetailed(
+      { videoPath, videoMime: 'video/webm', line: '대사', emotion: '기쁨' },
+      new AbortController().signal,
+    )
+    expect(oneResult.raw.comment).toBe('높은 쪽 한줄평이에요.')
+    expect(oneResult.raw.face).toBe(10)
+  })
+
+  it('multi-sample (samples=3): throws retryable ScorerError if any failed retryably, non-retryable if all failed non-retryably', async () => {
+    let mixedIdx = 0
+    const mixedFailScorer = new GeminiScorer({
+      apiKey: TEST_API_KEY,
+      samples: 3,
+      fetchImpl: async () => {
+        const idx = mixedIdx++
+        if (idx === 0) {
+          return new Response(JSON.stringify({ error: { message: 'bad req' } }), { status: 400 })
+        }
+        if (idx === 1) {
+          return new Response(JSON.stringify({ error: { message: 'rate limit' } }), { status: 429 })
+        }
+        return new Response(JSON.stringify({ promptFeedback: { blockReason: 'SAFETY' } }), {
+          status: 200,
+        })
+      },
+    })
+
+    let mixedErr: unknown
+    try {
+      await mixedFailScorer.score(
+        { videoPath, videoMime: 'video/webm', line: '대사', emotion: '기쁨' },
+        new AbortController().signal,
+      )
+    } catch (err) {
+      mixedErr = err
+    }
+    expect(mixedErr).toBeInstanceOf(ScorerError)
+    expect((mixedErr as ScorerError).retryable).toBe(true)
+    expect((mixedErr as ScorerError).statusCode).toBe(429)
+
+    const allNonRetryableScorer = new GeminiScorer({
+      apiKey: TEST_API_KEY,
+      samples: 3,
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ error: { message: 'forbidden' } }), { status: 403 }),
+    })
+
+    let nonRetryErr: unknown
+    try {
+      await allNonRetryableScorer.score(
+        { videoPath, videoMime: 'video/webm', line: '대사', emotion: '기쁨' },
+        new AbortController().signal,
+      )
+    } catch (err) {
+      nonRetryErr = err
+    }
+    expect(nonRetryErr).toBeInstanceOf(ScorerError)
+    expect((nonRetryErr as ScorerError).retryable).toBe(false)
+    expect((nonRetryErr as ScorerError).statusCode).toBe(403)
+  })
+
+  it('multi-sample (samples=3): resolves immediately on first late arrival after sampleDeadlineMs when 0 fast samples succeeded and aborts remaining hung requests', async () => {
+    const lateEval = makeEvaluation({
+      faceFit: 3,
+      faceClarity: 3,
+      faceControl: 3,
+      voiceFit: 3,
+      voiceDynamics: 3,
+      harmony: 3,
+      immersion: 3,
+      comment: '늦게 도착한 첫 성공이에요.',
+    })
+    let callIdx = 0
+    let abortedCount = 0
+
+    const scorer = new GeminiScorer({
+      apiKey: TEST_API_KEY,
+      samples: 3,
+      sampleDeadlineMs: 40,
+      fetchImpl: (_url, init) => {
+        const idx = callIdx++
+        if (idx === 0) {
+          return new Promise<Response>((resolve, reject) => {
+            const onAbort = (): void => {
+              clearTimeout(timer)
+              abortedCount += 1
+              reject(new Error(String(init?.signal?.reason)))
+            }
+            const timer = setTimeout(() => {
+              init?.signal?.removeEventListener('abort', onAbort)
+              resolve(new Response(JSON.stringify(makeSuccessEnvelope(lateEval)), { status: 200 }))
+            }, 90)
+            init?.signal?.addEventListener('abort', onAbort, { once: true })
+          })
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            'abort',
+            () => {
+              abortedCount += 1
+              reject(new Error(String(init.signal?.reason)))
+            },
+            { once: true },
+          )
+        })
+      },
+    })
+
+    const outerController = new AbortController()
+    const started = Date.now()
+    const result = await scorer.scoreDetailed(
+      { videoPath, videoMime: 'video/webm', line: '대사', emotion: '기쁨' },
+      outerController.signal,
+    )
+    const elapsed = Date.now() - started
+
+    expect(result.raw.comment).toBe('늦게 도착한 첫 성공이에요.')
+    expect(elapsed).toBeGreaterThanOrEqual(80)
+    expect(elapsed).toBeLessThan(1_000)
+    expect(abortedCount).toBe(2)
+  })
+
+  it('multi-sample (samples=3): rejects on non-timeout abort (game_deleted/shutdown) even when a sample already succeeded', async () => {
+    for (const reason of ['game_deleted', 'shutdown'] as const) {
+      let callIdx = 0
+      let firstDone!: () => void
+      const firstDonePromise = new Promise<void>((resolve) => {
+        firstDone = resolve
+      })
+
+      const scorer = new GeminiScorer({
+        apiKey: TEST_API_KEY,
+        samples: 3,
+        sampleDeadlineMs: 5_000,
+        fetchImpl: (_url, init) => {
+          const idx = callIdx++
+          if (idx === 0) {
+            firstDone()
+            return Promise.resolve(new Response(JSON.stringify(makeSuccessEnvelope()), { status: 200 }))
+          }
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener(
+              'abort',
+              () => reject(new Error(String(init.signal?.reason))),
+              { once: true },
+            )
+          })
+        },
+      })
+
+      const controller = new AbortController()
+      const promise = scorer.score(
+        { videoPath, videoMime: 'video/webm', line: '대사', emotion: '기쁨' },
+        controller.signal,
+      )
+      await firstDonePromise
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      controller.abort(reason)
+
+      let caught: unknown
+      try {
+        await promise
+      } catch (err) {
+        caught = err
+      }
+      expect(caught, `reason: ${reason}`).toBeInstanceOf(ScorerError)
+      expect((caught as ScorerError).retryable, `reason: ${reason}`).toBe(false)
+    }
   })
 })
 
@@ -548,7 +968,7 @@ describe('GeminiScorer through ScoringQueue and real PostgreSQL', () => {
         score: 78,
         comment: '환한 웃음과 밝은 목소리가 잘 어우러져요.',
         model: 'gemini-4-hydrogen',
-        prompt_version: 'gemini-v1',
+        prompt_version: 'gemini-v2',
       })
     } finally {
       await server.close()
@@ -639,6 +1059,105 @@ describe('GeminiScorer through ScoringQueue and real PostgreSQL', () => {
     }
   })
 
+  it('multi-sample (samples=3): persists lower median before ScoringQueue timeout when 2 succeed fast and 1 hangs', async () => {
+    const { gameId, perfId } = await seedPendingPerformance()
+    const lowerEval = makeEvaluation({
+      faceFit: 2,
+      faceClarity: 2,
+      faceControl: 2,
+      voiceFit: 2,
+      voiceDynamics: 2,
+      harmony: 2,
+      immersion: 2,
+      comment: '데드라인 전 낮은 중앙값이에요.',
+    })
+    const higherEval = makeEvaluation({
+      faceFit: 5,
+      faceClarity: 5,
+      faceControl: 5,
+      voiceFit: 5,
+      voiceDynamics: 5,
+      harmony: 5,
+      immersion: 5,
+      comment: '데드라인 전 높은 값이에요.',
+    })
+
+    let callIdx = 0
+    let hungAborted = false
+
+    const scorer = new GeminiScorer({
+      apiKey: TEST_API_KEY,
+      model: 'gemini-4-hydrogen',
+      samples: 3,
+      sampleDeadlineMs: 80,
+      fetchImpl: (_url, init) => {
+        const idx = callIdx++
+        if (idx === 0) {
+          return Promise.resolve(
+            new Response(JSON.stringify(makeSuccessEnvelope(higherEval)), { status: 200 }),
+          )
+        }
+        if (idx === 1) {
+          return Promise.resolve(
+            new Response(JSON.stringify(makeSuccessEnvelope(lowerEval)), { status: 200 }),
+          )
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            'abort',
+            () => {
+              hungAborted = true
+              reject(new Error(String(init.signal?.reason)))
+            },
+            { once: true },
+          )
+        })
+      },
+    })
+
+    const queue = new ScoringQueue({
+      pool: db.pool,
+      storage,
+      scorer,
+      timeoutMs: 300,
+      maxRetries: 0,
+      retryDelayMs: 0,
+    })
+
+    queue.enqueue(perfId, gameId)
+    await queue.waitForIdle()
+
+    expect(callIdx).toBe(3)
+    expect(hungAborted).toBe(true)
+
+    const row = (
+      await db.pool.query<{
+        status: string
+        face_score: number
+        voice_score: number
+        acting_score: number
+        score: number
+        comment: string
+        prompt_version: string
+      }>(
+        `SELECT status, face_score, voice_score, acting_score, score, comment, prompt_version
+         FROM performances WHERE id = $1`,
+        [perfId],
+      )
+    ).rows[0]
+
+    // lowerEval: face=4*5=20, voice=4*3=12, acting=4*2=8, total=40
+    expect(row).toEqual({
+      status: 'scored',
+      face_score: 20,
+      voice_score: 12,
+      acting_score: 8,
+      score: 40,
+      comment: '데드라인 전 낮은 중앙값이에요.',
+      prompt_version: 'gemini-v2',
+    })
+  })
+
   it('scores an uploaded round end-to-end through Fastify API with scorer=gemini', async () => {
     const server = await startFakeGeminiServer(() => ({
       status: 200,
@@ -699,7 +1218,7 @@ describe('GeminiScorer through ScoringQueue and real PostgreSQL', () => {
         score: 78,
         comment: '환한 웃음과 밝은 목소리가 잘 어우러져요.',
         model: 'gemini-4-hydrogen',
-        promptVersion: 'gemini-v1',
+        promptVersion: 'gemini-v2',
       })
     } finally {
       await testApp.close()

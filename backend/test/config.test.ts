@@ -20,6 +20,7 @@ describe('loadConfig', () => {
       scorer: 'mock',
       geminiApiKey: undefined,
       geminiModel: 'gemini-4-hydrogen',
+      geminiSamples: 1,
       publicLeaderboardIncludeMock: false,
       dailyScoringLimit: 500,
       trustProxy: false,
@@ -50,6 +51,7 @@ describe('loadConfig', () => {
       scorer: 'mock',
       geminiApiKey: undefined,
       geminiModel: 'gemini-4-hydrogen',
+      geminiSamples: 1,
       publicLeaderboardIncludeMock: true,
       dailyScoringLimit: 120,
       trustProxy: 2,
@@ -138,6 +140,19 @@ describe('loadConfig', () => {
         GEMINI_MODEL: '../evil',
       }),
     ).toThrow(ConfigError)
+  })
+
+  it('supports GEMINI_SAMPLES default 1, "1", "3", and rejects invalid values', () => {
+    expect(loadConfig({ ...VALID_ENV }).geminiSamples).toBe(1)
+    expect(loadConfig({ ...VALID_ENV, GEMINI_SAMPLES: '1' }).geminiSamples).toBe(1)
+    expect(loadConfig({ ...VALID_ENV, GEMINI_SAMPLES: '3' }).geminiSamples).toBe(3)
+
+    for (const invalid of ['', '0', '2', '4', ' 3 ', 'abc']) {
+      expect(
+        () => loadConfig({ ...VALID_ENV, GEMINI_SAMPLES: invalid }),
+        `GEMINI_SAMPLES=${JSON.stringify(invalid)}`,
+      ).toThrow(ConfigError)
+    }
   })
 
   it('rejects invalid booleans, ports, limits, hosts, and trust proxy values', () => {
