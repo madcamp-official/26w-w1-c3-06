@@ -10,6 +10,7 @@
 | --- | --- |
 | 운영체제와 자원 | Ubuntu 24.04 x86_64, 4 vCPU, 3.8 GiB RAM, 스왑 없음 |
 | 컨테이너 런타임 | Docker 29, Docker Compose v5 |
+| Docker 실행 권한 | 일반 VM 사용자는 `docker` 그룹에 속하지 않으며 비밀번호 없는 `sudo`로 Docker 명령을 실행한다. `./deploy/backup.sh`는 cron을 포함해 `sudo` 없이 일반 사용자로 실행해 백업 파일을 일반 사용자 소유 `600` 권한으로 유지한다. 직접 `docker` 접근이 거부되면 스크립트가 내부에서 `sudo -n docker`를 사용한다. |
 | 외부 진입 경로 | Cloudflare 터널이 HTTPS를 종단하고 HTTP 요청을 `http://127.0.0.1:8080`으로 전달한다. VM에서는 TLS 인증서를 발급하지 않는다. |
 | 공개 도메인 | 기본 주소는 `https://actor-challenge.madcamp-kaist.org`이다. `deploy/Caddyfile`은 도메인을 고정하지 않아 여러 도메인이 같은 원본을 공유할 수 있다. |
 
@@ -63,7 +64,7 @@ openssl rand -hex 32
 5. 이미지를 빌드하고 스택을 백그라운드로 실행한다.
 
 ```bash
-docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build
+sudo docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build
 ```
 
 ## 운영용과 시험용 분리 실행
@@ -86,7 +87,7 @@ chmod 600 deploy/.env.staging
 3. 별도 환경 변수 파일로 시험 스택을 실행한다.
 
 ```bash
-docker compose --env-file deploy/.env.staging -f deploy/compose.yaml up -d --build
+sudo docker compose --env-file deploy/.env.staging -f deploy/compose.yaml up -d --build
 ```
 
 운영용과 시험용을 함께 띄울 때는 3.8 GiB 호스트 메모리 한도를 고려한다.
@@ -96,7 +97,7 @@ docker compose --env-file deploy/.env.staging -f deploy/compose.yaml up -d --bui
 1. 모든 상시 컨테이너가 `healthy` 상태인지 확인한다.
 
 ```bash
-docker compose --env-file deploy/.env -f deploy/compose.yaml ps
+sudo docker compose --env-file deploy/.env -f deploy/compose.yaml ps
 ```
 
 `web`, `api`, `db`는 `Up (healthy)` 상태여야 하며 `media-init`는 정상 종료(`Exited (0)`) 상태가 정상이다.
@@ -129,8 +130,9 @@ curl -i http://127.0.0.1:8080/assets/missing.js
 
 - `/`와 `/play`는 `200 OK`와 `Cache-Control: no-cache, no-store, must-revalidate`를 반환한다.
 - 모든 응답에 `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` 헤더가 포함되고 `Server` 헤더는 제거된다.
-- `/assets/missing.js`는 `404`를 반환하며 `immutable` 캐시 헤더와 `index.html` 본문이 포함되지 않는다.
+- `/assets/missing.js`의 `404` 응답에도 위 보안 헤더가 포함되며 `Server` 헤더, `immutable` 캐시 헤더, `index.html` 본문은 포함되지 않는다.
 - 빌드된 `/assets/` 아래 실제 파일은 `Cache-Control: public, max-age=31536000, immutable`을 반환한다.
+- 요청 본문 16MB 초과(`413`)나 `api` 연결 실패(`502`)처럼 Caddy가 직접 생성한 `/api` 오류 응답도 `docs/api-spec.md` 형식의 JSON(`{"error":{"code":...,"message":...}}`)과 `Content-Type: application/json; charset=utf-8`, 보안 헤더를 반환한다.
 
 5. `CF-Connecting-IP` 헤더가 프록시를 거쳐 `api`까지 전달되고, 접근 로그에 쿼리 문자열이 남지 않는지 확인한다. `api`는 `TRUST_CF_CONNECTING_IP=true` 설정으로 이 헤더를 IP 기준 속도 제한에 사용한다.
 
@@ -145,7 +147,7 @@ curl -fsS -H 'CF-Connecting-IP: 203.0.113.10' 'http://127.0.0.1:8080/api/health?
 모든 서비스는 `json-file` 로그 드라이버로 파일당 최대 `10m`, 최대 3개 파일로 회전한다.
 
 ```bash
-docker compose --env-file deploy/.env -f deploy/compose.yaml logs -f --tail=100
+sudo docker compose --env-file deploy/.env -f deploy/compose.yaml logs -f --tail=100
 ```
 
 특정 서비스만 보려면 끝에 `web`, `api`, `db` 중 하나를 붙인다. `web`의 JSON 접근 로그는 `request>uri`와 `request>headers>Referer`에서 쿼리 문자열을 제거하고 `request>headers>Authorization` 헤더를 삭제해 기록한다.
@@ -167,7 +169,7 @@ git pull --ff-only
 3. 변경된 이미지를 다시 빌드하고 컨테이너를 교체한다.
 
 ```bash
-docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build
+sudo docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build
 ```
 
 4. 상태 확인 절차를 다시 실행해 `ps`, `/api/health`, 정적 페이지 응답을 점검한다.
@@ -176,7 +178,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build
 
 ### 데이터베이스 백업
 
-`deploy/backup.sh`는 실행 중인 `db` 컨테이너에서 `pg_dump`로 논리 덤프를 생성하고 gzip으로 압축한다. 압축 파일 무결성을 `gzip -t`로 검사한 뒤 최종 파일로 이동하며, 이동이 성공한 뒤에만 보관 기간이 지난 백업을 삭제한다.
+`deploy/backup.sh`는 일반 사용자 권한으로 `sudo` 없이 실행한다. 스크립트는 직접 `docker` 접근이 되지 않으면 비밀번호 없는 `sudo -n docker`를 자동으로 사용해 실행 중인 `db` 컨테이너에서 `pg_dump` 논리 덤프를 생성하고 gzip으로 압축한다. 백업 디렉터리(`700`)와 덤프 파일(`600`)은 스크립트를 실행한 일반 사용자 소유로 생성된다. 압축 파일 무결성을 `gzip -t`로 검사한 뒤 최종 파일로 이동하며, 이동이 성공한 뒤에만 보관 기간이 지난 백업을 삭제한다.
 
 ```bash
 ./deploy/backup.sh
@@ -205,20 +207,28 @@ ENV_FILE=deploy/.env.staging BACKUP_DIR="${HOME}/backups/actor-challenge-staging
 
 ### 영상 볼륨 백업
 
-`deploy/backup.sh`는 데이터베이스만 백업하고 영상 파일은 복사하지 않는다. 업로드된 영상과 썸네일은 `<COMPOSE_PROJECT_NAME>_media_data` 볼륨(기본값 `actor-challenge_media_data`)에 저장된다.
+`deploy/backup.sh`는 데이터베이스만 백업하고 영상 파일은 복사하지 않는다. 업로드된 영상과 썸네일은 `<COMPOSE_PROJECT_NAME>_media_data` 볼륨(기본값 `actor-challenge_media_data`)에 저장된다. 아래 명령은 `sudo docker run`의 표준 출력을 일반 사용자 셸로 리디렉션해 임시 파일에 저장하므로 아카이브 소유자와 권한(`600`)을 일반 사용자로 유지한다. `gzip -t` 검증이 끝난 뒤에만 최종 파일명으로 이동하므로 실패해도 불완전한 백업 파일이 남지 않는다.
 
 ```bash
-BACKUP_DIR="${HOME}/backups/actor-challenge"
-VOLUME_NAME="actor-challenge_media_data"
-TS="$(date -u +%Y%m%dT%H%M%SZ)"
-mkdir -p "${BACKUP_DIR}"
-chmod 700 "${BACKUP_DIR}"
-docker run --rm \
-	-v "${VOLUME_NAME}:/source:ro" \
-	-v "${BACKUP_DIR}:/backup" \
-	alpine:3.21 \
-	tar -czf "/backup/media-${TS}.tar.gz" -C /source .
-chmod 600 "${BACKUP_DIR}/media-${TS}.tar.gz"
+(
+	set -euo pipefail
+	umask 077
+	BACKUP_DIR="${HOME}/backups/actor-challenge"
+	VOLUME_NAME="actor-challenge_media_data"
+	mkdir -p "${BACKUP_DIR}"
+	chmod 700 "${BACKUP_DIR}"
+	TMP_FILE="$(mktemp "${BACKUP_DIR}/.media-backup.XXXXXX.tmp")"
+	trap 'rm -f "${TMP_FILE}"' EXIT
+	sudo docker run --rm \
+		-v "${VOLUME_NAME}:/source:ro" \
+		alpine:3.21 \
+		tar -czf - -C /source . > "${TMP_FILE}"
+	gzip -t "${TMP_FILE}"
+	chmod 600 "${TMP_FILE}"
+	FINAL_FILE="${BACKUP_DIR}/media-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
+	mv "${TMP_FILE}" "${FINAL_FILE}"
+	printf '%s\n' "${FINAL_FILE}"
+)
 ```
 
 ### 복원 전 경고
@@ -235,36 +245,34 @@ chmod 600 "${BACKUP_DIR}/media-${TS}.tar.gz"
 1. `web`과 `api` 컨테이너를 중지한다.
 
 ```bash
-docker compose --env-file deploy/.env -f deploy/compose.yaml stop web api
+sudo docker compose --env-file deploy/.env -f deploy/compose.yaml stop web api
 ```
 
-2. `db` 컨테이너만 실행 중인지 확인하고 기존 스키마를 초기화한 뒤 SQL 백업을 복원한다.
+2. `db` 컨테이너만 실행 중인지 확인하고 기존 스키마를 초기화한 뒤 SQL 백업을 복원한다. `gunzip`은 일반 사용자 소유 덤프 파일을 `sudo` 없이 읽어 `sudo docker compose`로 전달한다.
 
 ```bash
-docker compose --env-file deploy/.env -f deploy/compose.yaml up -d db
-docker compose --env-file deploy/.env -f deploy/compose.yaml exec -T db \
+sudo docker compose --env-file deploy/.env -f deploy/compose.yaml up -d db
+sudo docker compose --env-file deploy/.env -f deploy/compose.yaml exec -T db \
 	sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"'
-gunzip -c "<DB_BACKUP_FILE>" | docker compose --env-file deploy/.env -f deploy/compose.yaml exec -T db \
+gunzip -c "<DB_BACKUP_FILE>" | sudo docker compose --env-file deploy/.env -f deploy/compose.yaml exec -T db \
 	sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
-3. 영상 볼륨의 기존 파일을 비우고 백업 아카이브를 복원한 뒤 소유권을 UID/GID `1000:1000`으로 맞춘다. `VOLUME_NAME`은 `COMPOSE_PROJECT_NAME`에 맞춰 조정한다.
+3. 영상 볼륨의 기존 파일을 비우고 백업 아카이브를 일반 사용자 권한으로 표준 입력에 연결해 복원한 뒤 소유권을 UID/GID `1000:1000`으로 맞춘다. `VOLUME_NAME`은 `COMPOSE_PROJECT_NAME`에 맞춰 조정한다.
 
 ```bash
 VOLUME_NAME="actor-challenge_media_data"
-MEDIA_BACKUP_DIR="$(cd "$(dirname "<MEDIA_BACKUP_FILE>")" && pwd)"
-MEDIA_BACKUP_NAME="$(basename "<MEDIA_BACKUP_FILE>")"
-docker run --rm \
+sudo docker run --rm -i \
 	-v "${VOLUME_NAME}:/target" \
-	-v "${MEDIA_BACKUP_DIR}:/backup:ro" \
 	alpine:3.21 \
-	sh -c 'find /target -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + && tar -xzf "/backup/$1" -C /target && chown -R 1000:1000 /target' _ "${MEDIA_BACKUP_NAME}"
+	sh -c 'find /target -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + && tar -xzf - -C /target && chown -R 1000:1000 /target' \
+	< "<MEDIA_BACKUP_FILE>"
 ```
 
 4. 전체 스택을 시작한다. `db`와 `media-init` 준비가 끝나면 `api`와 `web`이 순서대로 기동한다.
 
 ```bash
-docker compose --env-file deploy/.env -f deploy/compose.yaml up -d
+sudo docker compose --env-file deploy/.env -f deploy/compose.yaml up -d
 ```
 
 5. 상태 확인 절차를 실행하고 웹 화면에서 기존 게임 기록과 영상 재생이 정상인지 점검한다.
@@ -278,7 +286,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml up -d
 
 ```bash
 git checkout <이전_커밋_SHA>
-docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build
+sudo docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build
 ```
 
 3. 스키마 변경이 포함된 배포를 되돌려야 한다면 위 복원 절차에 따라 배포 전 백업한 데이터베이스와 영상 볼륨을 먼저 복원한 뒤, 이전 커밋을 체크아웃해 `up -d --build`로 기동한다.
