@@ -1,0 +1,126 @@
+import { type CSSProperties } from 'react'
+import { emotionIcon, type Emotion } from '../game/emotions'
+import { currentActor, duration, orderForRound, roundScenes, type Actor, type Game } from '../game/machine'
+import { rank, sceneScore } from '../game/results'
+import { NumberArt, Stage, stageInk } from '../ui/Stage'
+import { CameraVideo, SceneVideo } from '../ui/Video'
+import styles from './Round.module.css'
+
+function Order({ actors, turn, phase }: {
+  actors: readonly Actor[]
+  turn: number
+  phase: 'intro' | 'record' | 'next'
+}) {
+  return (
+    <ol className={`${styles.order} ${phase === 'intro' ? styles.horizontal : ''}`}>
+      {actors.map((actor, index) => (
+        <li key={actor.id} data-current={phase === 'intro' || index === turn} aria-current={index === turn ? 'step' : undefined}>
+          <strong>{actor.name}</strong>
+          <span>{phase === 'intro' ? `${index + 1}번째` : index < turn ? '완료' : index > turn ? `${index + 1}번째` : phase === 'record' ? '연기 중' : '다음'}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function RoundHeader({ line, emotions, round }: { line: string; emotions: readonly Emotion[]; round: number }) {
+  return (
+    <header className={styles.header}>
+      <h1 style={{ fontSize: Math.min(52, 680 / Math.sqrt(line.length)) }}>{line}</h1>
+      <ol aria-label="감정 진행">
+        {emotions.map((emotion, index) => (
+          <li key={emotion.id} aria-current={index === round ? 'step' : undefined} style={index === round
+            ? { background: emotion.color, color: stageInk(emotion.color) }
+            : undefined}>
+            <img src={emotionIcon(emotion)} alt="" />
+            <span>{emotion.name}</span>
+          </li>
+        ))}
+      </ol>
+    </header>
+  )
+}
+
+export function RoundScreen({ game, stream, seconds, remaining }: {
+  game: Game
+  stream: MediaStream | null
+  seconds: number
+  remaining: number
+}) {
+  const { draw, phase, round, turn, actors } = game
+  if (!draw) return null
+  const emotion = draw.emotions[round]
+  const actor = currentActor(game)
+  const order = orderForRound(actors, round)
+  const header = <RoundHeader line={draw.line} emotions={draw.emotions} round={round} />
+  if (phase.kind === 'intro') {
+    return (
+      <Stage color={emotion.color} screen={`round-intro-${round + 1}`}>
+        <p className={styles.roundLabel}>{round + 1}라운드</p>
+        <h1 className={styles.emotionName} style={{ '--emotion-font': emotion.name.length > 5 ? '92px' : '150px' } as CSSProperties}>{emotion.name}</h1>
+        <p className={styles.introLine}>{draw.line}</p>
+        <img className={styles.bigEmotion} src={emotionIcon(emotion)} alt="" />
+        <p className={styles.first}>{actor.name}부터 시작합니다</p>
+        <Order actors={order} turn={0} phase="intro" />
+      </Stage>
+    )
+  }
+  if (phase.kind === 'record' || phase.kind === 'next') {
+    const recording = phase.kind === 'record'
+    return (
+      <Stage screen={recording ? `record-${round + 1}` : 'next-actor'}>
+        {header}
+        <div className={styles.take} style={{ background: recording ? emotion.color : undefined }}>
+          <div className={`${styles.camera} ${!recording ? styles.nextCamera : ''}`}>
+            <CameraVideo stream={stream} />
+            {recording ? (
+              <><div className={styles.rec}><i />녹화 중</div><strong className={styles.nameTag}>{actor.name}</strong></>
+            ) : (
+              <div className={styles.nextActor}>
+                <p>다음 배우</p><strong>{actor.name}</strong><span>카메라 앞에 서 주세요</span>
+              </div>
+            )}
+          </div>
+          {recording && <div className={styles.progress} aria-hidden="true">
+            <i style={{ width: `${remaining / duration.record * 100}%`, background: stageInk(emotion.color) }} />
+          </div>}
+        </div>
+        <Order actors={order} turn={turn} phase={phase.kind} />
+        <div className={styles.clock}><NumberArt value={seconds} /><p>{recording ? '초 남았습니다' : '초 뒤에 녹화합니다'}</p></div>
+      </Stage>
+    )
+  }
+
+  const scenes = roundScenes(game)
+  const reviewing = phase.kind === 'review'
+  const ranks = reviewing ? rank(scenes, sceneScore) : []
+  return (
+    <Stage screen={reviewing ? 'review' : 'scoring'}>
+      {header}
+      {reviewing ? (
+        <div className={styles.reviewTitle}>
+          <h2>{round + 1}라운드 결과</h2>
+          <p>{seconds}초 뒤에 {round === 3 ? '배우별 결과를 공개합니다' : '다음 라운드를 시작합니다'}</p>
+        </div>
+      ) : <h2 className={styles.scoringTitle}>마지막 연기를 채점하고 있습니다</h2>}
+      <div className={`${styles.reviews} ${reviewing ? '' : styles.scoring}`} style={{ '--actors': actors.length } as CSSProperties}>
+        {actors.map((player) => {
+          const scene = scenes.find(candidate => candidate.actorId === player.id)
+          const place = ranks.find(entry => entry.item === scene)?.place
+          const light = reviewing ? place === 1 : !scene?.rating
+          return (
+            <article key={player.id} className={styles.reviewCard} data-light={light}
+              style={place ? { '--place': place } as CSSProperties : undefined}>
+              <div className={styles.reviewVideo}><SceneVideo scene={scene} play={reviewing} /></div>
+              <div className={styles.reviewMeta}>
+                <strong>{player.name}</strong>
+                <span>{reviewing ? `${place}위` : scene?.rating ? '완료' : '채점 중'}</span>
+              </div>
+              {reviewing && <p className={styles.score}>{scene ? sceneScore(scene) : 0}점</p>}
+            </article>
+          )
+        })}
+      </div>
+    </Stage>
+  )
+}
