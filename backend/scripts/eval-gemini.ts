@@ -142,9 +142,25 @@ export interface EvalRunOptions {
   readonly timeoutMs: number
   readonly maxRetries: number
   readonly retryDelayMs: number
+  readonly delayMs?: number
   readonly baseUrl?: string
   readonly fetchImpl?: typeof fetch
   readonly onRecord?: (record: EvalRecord, completed: number, total: number) => void
+}
+
+const DAILY_QUOTA_PATTERNS = [
+  /PerDay/i,
+  /per\s+day/i,
+  /daily\s+limit/i,
+  /RequestsPerDay/i,
+  /TokensPerDay/i,
+]
+
+function isDailyQuotaError(err: unknown): boolean {
+  if (!(err instanceof ScorerError) || err.statusCode !== 429) {
+    return false
+  }
+  return DAILY_QUOTA_PATTERNS.some((pattern) => pattern.test(err.message))
 }
 
 function inferVideoMime(filePath: string, explicit?: VideoMime): VideoMime {
@@ -228,6 +244,10 @@ async function executeEvalCall(
   item: ResolvedEvalItem,
   run: number,
   options: Pick<EvalRunOptions, 'timeoutMs' | 'maxRetries' | 'retryDelayMs'>,
+  backoffState: {
+    rateLimitHits: number
+    dailyQuotaError: string | null
+  },
 ): Promise<EvalRecord> {
   const startedAt = Date.now()
   const baseFields = {
@@ -246,6 +266,15 @@ async function executeEvalCall(
 
   let attempts = 0
   for (let attempt = 0; attempt <= options.maxRetries; attempt++) {
+    if (backoffState.dailyQuotaError !== null) {
+      return {
+        ...baseFields,
+        status: 'error',
+        durationMs: Math.max(0, Date.now() - startedAt),
+        attempts,
+        error: `Aborted due to daily quota limit: ${backoffState.dailyQuotaError}`,
+      }
+    }
     attempts = attempt + 1
     try {
       const detailed = await scoreOnceWithTimeout(scorer, item, options.timeoutMs)
@@ -272,6 +301,21 @@ async function executeEvalCall(
         },
       }
     } catch (err) {
+      if (isDailyQuotaError(err)) {
+        const msg = err instanceof Error ? err.message : String(err)
+        backoffState.dailyQuotaError = msg
+        return {
+          ...baseFields,
+          status: 'error',
+          durationMs: Math.max(0, Date.now() - startedAt),
+          attempts,
+          error: msg,
+        }
+      }
+      const is429 = err instanceof ScorerError && err.statusCode === 429
+      if (is429) {
+        backoffState.rateLimitHits += 1
+      }
       const isRetryable = !(err instanceof ScorerError) || err.retryable
       if (!isRetryable || attempt >= options.maxRetries) {
         return {
@@ -282,7 +326,10 @@ async function executeEvalCall(
           error: err instanceof Error ? err.message : String(err),
         }
       }
-      await sleep(options.retryDelayMs)
+      const waitMs = is429
+        ? Math.min(30_000, Math.max(options.retryDelayMs, 2_000) * 2 ** Math.min(backoffState.rateLimitHits - 1, 4))
+        : options.retryDelayMs
+      await sleep(waitMs)
     }
   }
 
@@ -359,26 +406,39 @@ export async function runEvaluation(options: EvalRunOptions): Promise<EvalRunSum
     }
   }
 
-  const records: EvalRecord[] = new Array(jobs.length)
+  const records: EvalRecord[] = []
   let nextIndex = 0
   let completed = 0
   let writeChain = Promise.resolve()
+  const backoffState = { rateLimitHits: 0, dailyQuotaError: null as string | null }
+  const baseDelayMs = Math.max(0, options.delayMs ?? 0)
 
   const worker = async (): Promise<void> => {
     while (true) {
+      if (backoffState.dailyQuotaError !== null) {
+        return
+      }
       const idx = nextIndex
       if (idx >= jobs.length) {
         return
       }
       nextIndex += 1
       const job = jobs[idx]!
-      const record = await executeEvalCall(scorer, job.item, job.run, options)
-      records[idx] = record
+      const record = await executeEvalCall(scorer, job.item, job.run, options, backoffState)
+      records.push(record)
       completed += 1
       const line = `${JSON.stringify(record)}\n`
       writeChain = writeChain.then(() => appendFile(outputPath, line, 'utf8'))
       await writeChain
       options.onRecord?.(record, completed, jobs.length)
+      if (backoffState.dailyQuotaError !== null) {
+        return
+      }
+      const pacingMs =
+        baseDelayMs + (backoffState.rateLimitHits > 0 ? Math.min(10_000, backoffState.rateLimitHits * 1_500) : 0)
+      if (pacingMs > 0) {
+        await sleep(pacingMs)
+      }
     }
   }
 
@@ -531,6 +591,7 @@ Options:
   --timeout-ms <ms>         Per-attempt timeout in ms (default: ${GEMINI_TIMEOUT_MS})
   --retries <n>             Max retries for retryable errors (default: 1)
   --retry-delay-ms <ms>     Retry backoff delay in ms (default: ${GEMINI_RETRY_DELAY_MS})
+  --delay-ms <ms>           Delay between requests per worker in ms (default: 0)
   --base-url <url>          Override Gemini API base URL
   -h, --help                Show this help message
 
@@ -549,6 +610,7 @@ async function main(): Promise<void> {
       'timeout-ms': { type: 'string' },
       retries: { type: 'string' },
       'retry-delay-ms': { type: 'string' },
+      'delay-ms': { type: 'string' },
       'base-url': { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -576,6 +638,7 @@ async function main(): Promise<void> {
   const timeoutMs = parsePositiveInt('--timeout-ms', values['timeout-ms'], GEMINI_TIMEOUT_MS)
   const maxRetries = parsePositiveInt('--retries', values.retries, 1)
   const retryDelayMs = parsePositiveInt('--retry-delay-ms', values['retry-delay-ms'], GEMINI_RETRY_DELAY_MS)
+  const delayMs = parsePositiveInt('--delay-ms', values['delay-ms'], 0)
 
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
   const outputPath = values.out ?? path.resolve(`eval-${model}-${timestamp}.jsonl`)
@@ -590,6 +653,7 @@ async function main(): Promise<void> {
     timeoutMs,
     maxRetries,
     retryDelayMs,
+    delayMs,
     baseUrl: values['base-url'],
     onRecord(record, completed, total) {
       const statusText =

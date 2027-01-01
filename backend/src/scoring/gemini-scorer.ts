@@ -19,7 +19,7 @@ export const GEMINI_VIDEO_FPS = 5 as const
 export const GEMINI_TIMEOUT_MS = 20_000 as const
 export const GEMINI_RETRY_DELAY_MS = 1_000 as const
 
-const MAX_ERROR_DETAIL_CHARS = 200
+const MAX_ERROR_DETAIL_CHARS = 500
 const LONG_BASE64_PATTERN = /[A-Za-z0-9+/=]{128,}/g
 
 const geminiPartSchema = z.object({
@@ -36,11 +36,17 @@ const geminiCandidateSchema = z.object({
   finishReason: z.string().optional(),
 })
 
+const geminiModalityTokenCountSchema = z.object({
+  modality: z.string(),
+  tokenCount: z.number().int().nonnegative(),
+})
+
 const geminiUsageMetadataSchema = z.object({
   promptTokenCount: z.number().int().nonnegative().optional(),
   candidatesTokenCount: z.number().int().nonnegative().optional(),
   thoughtsTokenCount: z.number().int().nonnegative().optional(),
   totalTokenCount: z.number().int().nonnegative().optional(),
+  promptTokensDetails: z.array(geminiModalityTokenCountSchema).optional(),
 })
 
 const geminiApiResponseSchema = z.object({
@@ -70,11 +76,17 @@ export interface GeminiScorerOptions {
   readonly fetchImpl?: typeof fetch
 }
 
+export interface GeminiModalityTokenCount {
+  readonly modality: string
+  readonly tokenCount: number
+}
+
 export interface GeminiTokenUsage {
   readonly promptTokenCount: number | null
   readonly candidatesTokenCount: number | null
   readonly thoughtsTokenCount: number | null
   readonly totalTokenCount: number | null
+  readonly promptTokensDetails?: readonly GeminiModalityTokenCount[]
 }
 
 export interface GeminiScoreDetailedResult {
@@ -357,6 +369,9 @@ export class GeminiScorer implements Scorer {
         candidatesTokenCount: envelope.usageMetadata?.candidatesTokenCount ?? null,
         thoughtsTokenCount: envelope.usageMetadata?.thoughtsTokenCount ?? null,
         totalTokenCount: envelope.usageMetadata?.totalTokenCount ?? null,
+        ...(envelope.usageMetadata?.promptTokensDetails !== undefined
+          ? { promptTokensDetails: envelope.usageMetadata.promptTokensDetails }
+          : {}),
       },
       durationMs,
       responseModelVersion: envelope.modelVersion ?? null,
