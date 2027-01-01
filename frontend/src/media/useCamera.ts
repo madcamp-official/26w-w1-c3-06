@@ -5,11 +5,12 @@ interface Camera {
   release(): void
 }
 
+const fakeCameraMode = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('fakeCamera') : null
+
 async function requestCamera(): Promise<Camera> {
   if (import.meta.env.DEV) {
-    const mode = new URLSearchParams(window.location.search).get('fakeCamera')
-    if (mode === 'blocked') throw new Error('Synthetic camera unavailable')
-    if (mode === '1') return (await import('./fakeCamera')).createFakeCamera()
+    if (fakeCameraMode === 'blocked') throw new Error('Synthetic camera unavailable')
+    if (fakeCameraMode === '1') return (await import('./fakeCamera')).createFakeCamera()
   }
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { width: { ideal: 960 }, height: { ideal: 640 } },
