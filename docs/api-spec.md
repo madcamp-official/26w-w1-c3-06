@@ -91,7 +91,7 @@ Fastify Pino 로거는 `req.headers.authorization`, `req.headers["x-goog-api-key
 |---|---|---|---|
 | `GET` | `/api/health` | 없음 | 서버 및 PostgreSQL 상태 확인 |
 | `POST` | `/api/devices` | 없음 | 익명 기기 등록 및 Bearer 토큰 발급 |
-| `POST` | `/api/games` | Bearer | 게임 및 배우 3~4명 생성 (멱등) |
+| `POST` | `/api/games` | Bearer | 게임 및 배우 2~4명 생성 (멱등) |
 | `PUT` | `/api/games/:gameId/players/:playerId/rounds/:round` | Bearer | 라운드 영상(필수) 및 썸네일(선택) 업로드 후 비동기 채점 등록 |
 | `PUT` | `/api/games/:gameId/players/:playerId/rounds/:round/missing` | Bearer | 녹화 실패 라운드를 0점 완료 처리 |
 | `GET` | `/api/games/:gameId` | Bearer | 게임 상세 및 채점 상태 폴링 조회 |
@@ -139,7 +139,7 @@ Fastify Pino 로거는 `req.headers.authorization`, `req.headers["x-goog-api-key
 
 ### `POST /api/games`
 
-게임 1판과 참가 배우 3~4명을 생성합니다. 클라이언트가 생성한 `id`와 `players[].id`를 그대로 저장해 네트워크 재시도 시 멱등성을 보장합니다.
+게임 1판과 참가 배우 2~4명을 생성합니다. 클라이언트가 생성한 `id`와 `players[].id`를 그대로 저장해 네트워크 재시도 시 멱등성을 보장합니다.
 
 - 인증: `Authorization: Bearer <token>`
 - 상태 코드: `201 Created`, `200 OK` (동일 기기의 동일 파라미터 재전송), `400 Bad Request`, `401 Unauthorized`, `409 Conflict`, `413 Payload Too Large`, `429 Too Many Requests`
@@ -149,7 +149,7 @@ Fastify Pino 로거는 `req.headers.authorization`, `req.headers["x-goog-api-key
 - `id`: 게임 RFC 4122/9562 UUID
 - `line`: 트림 후 1~200자 문자열
 - `emotions`: 서로 다른 감정 문자열 정확히 4개 (각 트림 후 1~40자)
-- `players`: 3~4명의 배우 배열. 각 원소는 `{ "id": "<RFC 4122/9562 uuid>", "name": "<트림 후 1~16자>" }`. `players[].id`는 서로 달라야 하며 `name`은 중복을 허용합니다. 배열 인덱스가 `position`(0~3)이 됩니다.
+- `players`: 2~4명의 배우 배열. 각 원소는 `{ "id": "<RFC 4122/9562 uuid>", "name": "<트림 후 1~16자>" }`. `players[].id`는 서로 달라야 하며 `name`은 중복을 허용합니다. 배열 인덱스가 `position`(0~3)이 됩니다.
 - `consentVersion`: 트림 후 1~32자 약관 버전 문자열
 
 요청 예시:

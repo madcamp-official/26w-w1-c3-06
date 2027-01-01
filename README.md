@@ -372,7 +372,7 @@ npm run build
 
 ### 현재 백엔드
 
-`backend/`에 Fastify 5, PostgreSQL 16, `MockScorer` 기반의 API 서버를 구현했습니다. 익명 기기 인증, 게임 생성, 영상 및 썸네일 업로드, 비동기 채점 큐, 서명된 미디어 `Range` 스트리밍, 기기별 및 전체 리더보드를 제공합니다. 프론트엔드 연동용 요청 및 응답 타입과 Zod 스키마는 [`backend/src/contracts.ts`](backend/src/contracts.ts)에 정리되어 있습니다.
+`backend/`에 Fastify 5, PostgreSQL 16, `MockScorer` 기반의 API 서버를 구현했습니다. 익명 기기 인증, 2~4명 게임 생성(4라운드, 연기 8~16개), 영상 및 썸네일 업로드, 비동기 채점 큐, 서명된 미디어 `Range` 스트리밍, 기기별 및 전체 리더보드를 제공합니다. 프론트엔드 연동용 요청 및 응답 타입과 Zod 스키마는 [`backend/src/contracts.ts`](backend/src/contracts.ts)에 정리되어 있습니다.
 
 상세 문서는 아래에서 확인합니다.
 
