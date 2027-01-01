@@ -75,13 +75,15 @@
 
 ### 채점 점수 계산
 
+- `SCORER` 환경변수로 채점기(`"mock"` 기본값 또는 `"gemini"`)를 선택합니다. `SCORER=gemini`일 때만 `GEMINI_API_KEY`가 필수이며, `GEMINI_MODEL`(기본값 `gemini-4-hydrogen`)과 `promptVersion="gemini-v1"`을 사용합니다.
 - 채점기가 반환하는 원점수 `face`, `voice`, `acting`은 `0` 이상 `10` 이하의 유한한 실수여야 합니다.
 - 각 항목은 가중치를 먼저 곱한 뒤 반올림(`Math.round(raw * weight)`)합니다. `faceScore = Math.round(face * 5)`(0~50), `voiceScore = Math.round(voice * 3)`(0~30), `actingScore = Math.round(acting * 2)`(0~20)이며 합계 `score`는 세 점수의 합(0~100)입니다.
 - 한줄평(`comment`)은 앞뒤 공백을 제거한 뒤 최대 35개의 유니코드 코드 포인트로 자릅니다.
+- `SCORER=gemini`는 시도당 20초 제한 시간을 적용하며, HTTP `429`와 `5xx`는 약 1초 대기 후 1회 재시도하고 `400`/`401`/`403` 및 차단·비정상 응답은 재시도하지 않고 `failed` 처리합니다.
 
 ### 로그 마스킹 정책
 
-Fastify Pino 로거는 `req.headers.authorization`, `*.token`, `*.sig`, `*.signature`, `token`, `sig` 경로를 `[REDACTED]`로 치환합니다. 요청 직렬화기(serializer)도 URL 쿼리의 `sig=<value>`를 `sig=[REDACTED]`로 가린 뒤 기록합니다.
+Fastify Pino 로거는 `req.headers.authorization`, `req.headers["x-goog-api-key"]`, `*.apiKey`, `*.geminiApiKey`, `*.token`, `*.sig`, `*.signature`, `token`, `sig` 경로를 `[REDACTED]`로 치환합니다. 요청 직렬화기(serializer)도 URL 쿼리의 `sig=<value>`를 `sig=[REDACTED]`로 가린 뒤 기록합니다.
 
 ## 엔드포인트 요약
 
