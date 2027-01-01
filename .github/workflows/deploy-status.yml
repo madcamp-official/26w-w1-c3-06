@@ -1,0 +1,54 @@
+name: Deploy Status
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-status-main
+  cancel-in-progress: true
+
+jobs:
+  watch-deploy:
+    name: Production Deploy Status
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: production
+      url: https://actor-challenge.madcamp-kaist.org
+    env:
+      STATUS_URL: https://actor-challenge.madcamp-kaist.org/deploy-status.json
+      APP_URL: https://actor-challenge.madcamp-kaist.org
+      TARGET_COMMIT: ${{ github.sha }}
+      POLL_INTERVAL_SECONDS: "10"
+      GIT_REMOTE: origin
+      GIT_BRANCH: main
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 폴링 마감 시각과 상태 파일 준비
+        run: |
+          {
+            echo "DEADLINE_EPOCH=$(( $(date +%s) + 1470 ))"
+            echo "STATE_FILE=${RUNNER_TEMP}/deploy-status-watch.env"
+          } >> "${GITHUB_ENV}"
+
+      - name: VM이 커밋을 확인할 때까지 대기
+        run: ./deploy/watch-deploy-status.sh --phase wait-pickup
+
+      - name: 이미지 빌드
+        run: ./deploy/watch-deploy-status.sh --phase wait-build
+
+      - name: 컨테이너 교체와 상태 확인
+        run: ./deploy/watch-deploy-status.sh --phase wait-deploy
+
+      - name: 배포 결과 요약 작성
+        if: always()
+        run: ./deploy/watch-deploy-status.sh --phase summary
