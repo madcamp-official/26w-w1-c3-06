@@ -8,6 +8,9 @@
 
 - 모든 API 경로는 `/api` 접두사를 사용합니다.
 - 영상 업로드(`multipart/form-data`)와 미디어 스트리밍(바이너리)을 제외한 모든 요청과 응답 본문은 UTF-8 JSON(`application/json`)입니다.
+- JSON 요청 본문 크기는 최대 16 KiB(`16384` bytes)이며 초과 시 `413 PAYLOAD_TOO_LARGE`를 반환합니다. 멀티파트 업로드 제한(영상 10 MiB, 썸네일 1 MiB)과는 별개로 적용됩니다.
+- 모든 UUID 필드는 RFC 4122/9562 형식(`crypto.randomUUID()` 또는 PostgreSQL `gen_random_uuid()` 생성 값)이어야 합니다.
+- 문자열 길이 제한은 PostgreSQL `char_length`와 동일하게 유니코드 코드 포인트 수를 기준으로 검증합니다(`name` 1~16, `line` 1~200, `emotions[]` 1~40, `consentVersion` 1~32, `comment` 0~35).
 - 모든 시각 필드는 UTC 오프셋을 포함한 ISO 8601 문자열(예: `"2026-04-16T06:30:00.000Z"`)로 직렬화됩니다.
 
 ### 에러 응답 형식
@@ -18,7 +21,7 @@
 {
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "line: String must contain at least 1 character(s)"
+    "message": "line: Must contain at least 1 character(s)"
   }
 }
 ```
@@ -30,13 +33,15 @@
 | `403` | `FORBIDDEN` | 서명된 미디어 URL의 서명 불일치 또는 만료 |
 | `404` | `NOT_FOUND` | 존재하지 않는 경로 또는 리소스, 타 기기 소유 리소스 접근 |
 | `409` | `CONFLICT` | 동일 `gameId`에 다른 파라미터 재전송, 이미 사용된 `playerId`, 영상이 있는 라운드에 `/missing` 호출 |
-| `413` | `PAYLOAD_TOO_LARGE` | 영상 10 MiB 초과 또는 썸네일 1 MiB 초과 |
+| `413` | `PAYLOAD_TOO_LARGE` | JSON 본문 16 KiB 초과, 영상 10 MiB 초과, 또는 썸네일 1 MiB 초과 |
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | 허용되지 않은 `Content-Type`, MIME 타입, 또는 파일 매직 바이트 불일치 |
 | `416` | `RANGE_NOT_SATISFIABLE` | 파일 크기를 벗어난 `Range` 헤더 요청 |
 | `429` | `RATE_LIMITED` | IP 또는 기기별 요청 빈도 제한 초과 (`Retry-After` 초 단위 헤더 포함) |
 | `429` | `QUOTA_EXCEEDED` | 일일 채점 한도(`DAILY_SCORING_LIMIT`) 초과 |
 | `500` | `INTERNAL_ERROR` | 처리되지 않은 서버 내부 오류 |
 | `503` | `SERVICE_UNAVAILABLE` | 헬스 체크 시 PostgreSQL 연결 실패 |
+
+스키마 검증 실패(`400 VALIDATION_ERROR`)의 `error.message`는 최대 5개 항목과 최대 500자(유니코드 코드 포인트 기준)로 제한합니다. 5개를 초과하면 남은 항목 수를 덧붙이고, 500자를 초과하면 끝을 `...`으로 잘라냅니다.
 
 ### 인증과 타 기기 리소스 격리
 
@@ -135,14 +140,14 @@ Fastify Pino 로거는 `req.headers.authorization`, `*.token`, `*.sig`, `*.signa
 게임 1판과 참가 배우 3~4명을 생성합니다. 클라이언트가 생성한 `id`와 `players[].id`를 그대로 저장해 네트워크 재시도 시 멱등성을 보장합니다.
 
 - 인증: `Authorization: Bearer <token>`
-- 상태 코드: `201 Created`, `200 OK` (동일 기기의 동일 파라미터 재전송), `400 Bad Request`, `401 Unauthorized`, `409 Conflict`, `429 Too Many Requests`
+- 상태 코드: `201 Created`, `200 OK` (동일 기기의 동일 파라미터 재전송), `400 Bad Request`, `401 Unauthorized`, `409 Conflict`, `413 Payload Too Large`, `429 Too Many Requests`
 
-요청 본문 필드:
+요청 본문 필드(문자열 길이는 유니코드 코드 포인트 기준):
 
-- `id`: 게임 UUID
+- `id`: 게임 RFC 4122/9562 UUID
 - `line`: 트림 후 1~200자 문자열
 - `emotions`: 서로 다른 감정 문자열 정확히 4개 (각 트림 후 1~40자)
-- `players`: 3~4명의 배우 배열. 각 원소는 `{ "id": "<uuid>", "name": "<트림 후 1~16자>" }`. `players[].id`는 서로 달라야 하며 `name`은 중복을 허용합니다. 배열 인덱스가 `position`(0~3)이 됩니다.
+- `players`: 3~4명의 배우 배열. 각 원소는 `{ "id": "<RFC 4122/9562 uuid>", "name": "<트림 후 1~16자>" }`. `players[].id`는 서로 달라야 하며 `name`은 중복을 허용합니다. 배열 인덱스가 `position`(0~3)이 됩니다.
 - `consentVersion`: 트림 후 1~32자 약관 버전 문자열
 
 요청 예시:
