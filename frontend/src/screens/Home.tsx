@@ -110,9 +110,10 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
       <Modal open={modal === 'consent'} title="게임을 시작하기 전에 확인해 주세요" onClose={closeSetup} wide>
         <dl className={styles.terms}>
           <dt>녹화</dt><dd>카메라와 마이크로 연기 장면을 녹화합니다.</dd>
-          <dt>채점</dt><dd>지금은 영상 분석 없이 임시 점수와 한줄평을 만듭니다.</dd>
-          <dt>저장</dt><dd>영상과 점수를 이 브라우저에 저장합니다.</dd>
-          <dt>공개</dt><dd>이름과 점수는 전체 탭에도 표시됩니다.<br />영상은 이 컴퓨터의 기록에서만 볼 수 있습니다.</dd>
+          <dt>AI 분석</dt><dd>AI가 녹화한 영상을 분석해 점수와 한줄평을 만듭니다.</dd>
+          <dt>저장</dt><dd>영상과 점수를 게임 서버에 저장합니다.</dd>
+          <dt>공개</dt><dd>이름과 점수는 전체 리더보드에 공개됩니다.<br />공유하지 않은 영상은 이 컴퓨터에서만 볼 수 있습니다.</dd>
+          <dt>공유</dt><dd>사진이나 링크를 공유하면 받은 사람이 볼 수 있습니다.<br />게임 기록 링크에는 모든 연기 영상이 포함됩니다.</dd>
         </dl>
         <label className={styles.agreement}>
           <input type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} />
