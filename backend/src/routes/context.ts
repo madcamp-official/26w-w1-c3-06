@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import type { FastifyRequest } from 'fastify'
 import type { Pool, PoolClient } from 'pg'
 import { authenticateDevice } from '../auth.js'
@@ -63,6 +64,24 @@ export interface PerformanceRow {
   readonly scoring_duration_ms: number | null
   readonly created_at: Date | string
   readonly scored_at: Date | string | null
+}
+
+export function resolveClientIp(
+  request: FastifyRequest,
+  trustCfConnectingIp: boolean,
+): string {
+  if (!trustCfConnectingIp) {
+    return request.ip
+  }
+  const rawHeader = request.headers['cf-connecting-ip']
+  if (typeof rawHeader !== 'string') {
+    return request.ip
+  }
+  const trimmed = rawHeader.trim()
+  if (trimmed.length === 0 || isIP(trimmed) === 0) {
+    return request.ip
+  }
+  return trimmed
 }
 
 export function enforceRateLimit(

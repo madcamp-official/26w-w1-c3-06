@@ -17,6 +17,7 @@ import {
   mapPlayerSummaryRow,
   requireDeviceAuth,
   reserveDailyScoringQuota,
+  resolveClientIp,
   toIsoString,
   type GameRow,
   type PerformanceRow,
@@ -78,7 +79,7 @@ function matchesGameRequest(
 export function registerGameRoutes(app: FastifyInstance, ctx: RouteContext): void {
   app.post('/api/games', async (request, reply) => {
     const auth = await requireDeviceAuth(ctx, request)
-    enforceRateLimit(ctx, 'games:ip', request.ip)
+    enforceRateLimit(ctx, 'games:ip', resolveClientIp(request, ctx.config.trustCfConnectingIp))
     enforceRateLimit(ctx, 'games:device', auth.deviceId)
 
     const body = createGameRequestSchema.parse(request.body)
@@ -213,7 +214,7 @@ export function registerGameRoutes(app: FastifyInstance, ctx: RouteContext): voi
 
   app.post('/api/games/:gameId/rescore', async (request, reply) => {
     const auth = await requireDeviceAuth(ctx, request)
-    enforceRateLimit(ctx, 'rescore:ip', request.ip)
+    enforceRateLimit(ctx, 'rescore:ip', resolveClientIp(request, ctx.config.trustCfConnectingIp))
     enforceRateLimit(ctx, 'rescore:device', auth.deviceId)
 
     const params = gameIdParamsSchema.parse(request.params)

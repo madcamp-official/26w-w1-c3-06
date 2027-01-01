@@ -21,6 +21,7 @@ describe('loadConfig', () => {
       publicLeaderboardIncludeMock: false,
       dailyScoringLimit: 500,
       trustProxy: false,
+      trustCfConnectingIp: false,
     })
   })
 
@@ -35,6 +36,7 @@ describe('loadConfig', () => {
       PUBLIC_LEADERBOARD_INCLUDE_MOCK: 'true',
       DAILY_SCORING_LIMIT: '120',
       TRUST_PROXY: '2',
+      TRUST_CF_CONNECTING_IP: 'true',
     })
 
     expect(config).toEqual({
@@ -47,11 +49,15 @@ describe('loadConfig', () => {
       publicLeaderboardIncludeMock: true,
       dailyScoringLimit: 120,
       trustProxy: 2,
+      trustCfConnectingIp: true,
     })
 
-    expect(loadConfig({ ...VALID_ENV, PORT: '0', TRUST_PROXY: 'true' })).toMatchObject({
+    expect(
+      loadConfig({ ...VALID_ENV, PORT: '0', TRUST_PROXY: 'true', TRUST_CF_CONNECTING_IP: 'false' }),
+    ).toMatchObject({
       port: 0,
       trustProxy: true,
+      trustCfConnectingIp: false,
     })
   })
 
@@ -100,6 +106,11 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...VALID_ENV, TRUST_PROXY: '-1' })).toThrow(ConfigError)
     expect(() => loadConfig({ ...VALID_ENV, TRUST_PROXY: 'yes' })).toThrow(ConfigError)
     expect(() => loadConfig({ ...VALID_ENV, TRUST_PROXY: '' })).toThrow(ConfigError)
+
+    expect(() => loadConfig({ ...VALID_ENV, TRUST_CF_CONNECTING_IP: '1' })).toThrow(ConfigError)
+    expect(() => loadConfig({ ...VALID_ENV, TRUST_CF_CONNECTING_IP: 'TRUE' })).toThrow(ConfigError)
+    expect(() => loadConfig({ ...VALID_ENV, TRUST_CF_CONNECTING_IP: 'yes' })).toThrow(ConfigError)
+    expect(() => loadConfig({ ...VALID_ENV, TRUST_CF_CONNECTING_IP: '' })).toThrow(ConfigError)
 
     expect(() => loadConfig({ ...VALID_ENV, HOST: '   ' })).toThrow(ConfigError)
     expect(() => loadConfig({ ...VALID_ENV, MEDIA_DIR: '   ' })).toThrow(ConfigError)

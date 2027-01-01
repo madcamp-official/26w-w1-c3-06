@@ -10,6 +10,7 @@ export interface AppConfig {
   readonly publicLeaderboardIncludeMock: boolean
   readonly dailyScoringLimit: number
   readonly trustProxy: boolean | number
+  readonly trustCfConnectingIp: boolean
 }
 
 export class ConfigError extends Error {
@@ -148,5 +149,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ),
     dailyScoringLimit: parseDailyScoringLimit(env.DAILY_SCORING_LIMIT),
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
+    trustCfConnectingIp: parseStrictBoolean(
+      'TRUST_CF_CONNECTING_IP',
+      env.TRUST_CF_CONNECTING_IP,
+      false,
+    ),
   }
 }

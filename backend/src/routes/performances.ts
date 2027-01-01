@@ -21,6 +21,7 @@ import {
   mapPerformanceRow,
   requireDeviceAuth,
   reserveDailyScoringQuota,
+  resolveClientIp,
   type PerformanceRow,
   type RouteContext,
 } from './context.js'
@@ -33,7 +34,7 @@ interface StagedUpload<TMime> {
 export function registerPerformanceRoutes(app: FastifyInstance, ctx: RouteContext): void {
   app.put('/api/games/:gameId/players/:playerId/rounds/:round', async (request, reply) => {
     const auth = await requireDeviceAuth(ctx, request)
-    enforceRateLimit(ctx, 'uploads:ip', request.ip)
+    enforceRateLimit(ctx, 'uploads:ip', resolveClientIp(request, ctx.config.trustCfConnectingIp))
     enforceRateLimit(ctx, 'uploads:device', auth.deviceId)
 
     const params = roundParamsSchema.parse(request.params)
@@ -273,7 +274,7 @@ export function registerPerformanceRoutes(app: FastifyInstance, ctx: RouteContex
 
   app.put('/api/games/:gameId/players/:playerId/rounds/:round/missing', async (request, reply) => {
     const auth = await requireDeviceAuth(ctx, request)
-    enforceRateLimit(ctx, 'uploads:ip', request.ip)
+    enforceRateLimit(ctx, 'uploads:ip', resolveClientIp(request, ctx.config.trustCfConnectingIp))
     enforceRateLimit(ctx, 'uploads:device', auth.deviceId)
 
     const params = roundParamsSchema.parse(request.params)

@@ -197,6 +197,8 @@ export interface CreateTestAppOptions {
   readonly scorer?: Scorer
   readonly dailyScoringLimit?: number
   readonly publicLeaderboardIncludeMock?: boolean
+  readonly trustProxy?: boolean | number
+  readonly trustCfConnectingIp?: boolean
   readonly rateLimiter?: RateLimiter
   readonly rateLimits?: Partial<RateLimitConfig>
   readonly scoringQueueOptions?: {
@@ -230,7 +232,8 @@ export async function createTestApp(options: CreateTestAppOptions): Promise<Test
     scorer: 'mock',
     publicLeaderboardIncludeMock: options.publicLeaderboardIncludeMock ?? false,
     dailyScoringLimit: options.dailyScoringLimit ?? 500,
-    trustProxy: false,
+    trustProxy: options.trustProxy ?? false,
+    trustCfConnectingIp: options.trustCfConnectingIp ?? false,
   }
 
   const built = buildApp({
