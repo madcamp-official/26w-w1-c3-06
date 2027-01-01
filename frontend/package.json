@@ -12,6 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fix-webm-duration/fix": "1.0.1",
     "@fontsource-variable/noto-sans-kr": "6.0.2",
     "react": "19.2.3",
     "react-dom": "19.2.3",
