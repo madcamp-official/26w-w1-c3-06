@@ -54,3 +54,6 @@ DerivedDataCache/
 
 # Godot
 .godot/
+
+# Frontend build
+/frontend/dist/
