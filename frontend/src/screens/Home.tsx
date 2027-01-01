@@ -7,27 +7,42 @@ import styles from './Home.module.css'
 
 export const SHOW_LEADERBOARD = true
 
+// x, y, box size, image size, tilt (degrees), release delay (ms)
 const faces = [
-  [-65.49, 619.51, 250.987, 222.222, -8],
-  [133.58, 643.58, 236.84, 204.444, 10],
-  [325.92, 717.92, 144.163, 124.444, -10],
-  [438.15, 702.15, 175.691, 155.556, 8],
-  [586.05, 745.05, 109.905, 100, -6],
-  [668.01, 701.01, 177.975, 155.556, -9],
-  [811.92, 717.92, 144.163, 124.444, 10],
-  [916.56, 648.56, 222.883, 200, -7],
-  [1091.42, 623.42, 249.165, 217.778, 9],
-  [86.29, 543.29, 163.413, 137.778, 12],
-  [-51.59, 483.41, 183.18, 151.111, -14],
-  [44.53, 417.53, 120.941, 97.778, 16],
-  [319.21, 660.21, 91.59, 75.556, 14],
-  [1027.47, 529.47, 175.056, 151.111, -10],
-  [1159.29, 503.29, 163.413, 137.778, 12],
-  [1121.43, 443.43, 113.14, 93.333, -14],
-  [870.56, 652.56, 94.885, 80, 12],
-  [277.2, 515.2, 89.605, 71.111, -18],
-  [920.4, 508.4, 95.206, 75.556, 18],
-]
+  [-65.49, 619.51, 250.987, 222.222, -8, 0],
+  [133.58, 643.58, 236.84, 204.444, 10, 110],
+  [325.92, 717.92, 144.163, 124.444, -10, 185],
+  [438.15, 702.15, 175.691, 155.556, 8, 85],
+  [586.05, 745.05, 109.905, 100, -6, 240],
+  [668.01, 701.01, 177.975, 155.556, -9, 155],
+  [811.92, 717.92, 144.163, 124.444, 10, 65],
+  [916.56, 648.56, 222.883, 200, -7, 145],
+  [1091.42, 623.42, 249.165, 217.778, 9, 30],
+  [86.29, 543.29, 163.413, 137.778, 12, 405],
+  [-51.59, 483.41, 183.18, 151.111, -14, 350],
+  [44.53, 417.53, 120.941, 97.778, 16, 645],
+  [319.21, 660.21, 91.59, 75.556, 14, 520],
+  [1027.47, 529.47, 175.056, 151.111, -10, 455],
+  [1159.29, 503.29, 163.413, 137.778, 12, 380],
+  [1121.43, 443.43, 113.14, 93.333, -14, 670],
+  [870.56, 652.56, 94.885, 80, 12, 485],
+  [277.2, 515.2, 89.605, 71.111, -18, 760],
+  [920.4, 508.4, 95.206, 75.556, 18, 710],
+] as const
+
+function faceStyle([x, y, box, , angle, delay]: typeof faces[number]): CSSProperties {
+  const top = y / 832
+  return {
+    left: `${x / 1280 * 100}%`,
+    top: `${top * 100}%`,
+    width: `${box / 1280 * 100}%`,
+    '--delay': `${delay}ms`,
+    '--duration': `${Math.round(1200 * Math.sqrt((y + box) / 832))}ms`,
+    '--top': top,
+    '--drift': `${-angle * 1.6}%`,
+    '--spin': `${angle * 3}deg`,
+  } as CSSProperties
+}
 
 export function Home({ consent, initialActors, giveConsent, begin }: {
   consent: boolean
@@ -77,11 +92,14 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
       <div className={styles.home}>
         <img className={styles.lights} src={stageAsset('lights')} alt="" />
         <div className={styles.faces} aria-hidden="true">
-          {faces.map(([x, y, box, size, angle], index) => (
-            <span key={index} className={styles.face} style={{ left: x, top: y, width: box, height: box, '--delay': `${index * 38}ms` } as CSSProperties}>
-              <img src={stageAsset(`face-${index + 1}`)} width={size} height={size} style={{ transform: `rotate(${angle}deg)` }} alt="" />
-            </span>
-          ))}
+          {faces.map((face, index) => {
+            const [, , box, size, angle] = face
+            return (
+              <span key={index} className={styles.face} style={faceStyle(face)}>
+                <img src={stageAsset(`face-${index + 1}`)} style={{ width: `${size / box * 100}%`, transform: `rotate(${angle}deg)` }} alt="" />
+              </span>
+            )
+          })}
         </div>
         <h1 className={styles.title}><img src={stageAsset('title')} alt="누가 배우가 될 상인가" /></h1>
         <div className={`${styles.actions} ${!SHOW_LEADERBOARD || modal ? styles.lower : ''}`}>

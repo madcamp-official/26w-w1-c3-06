@@ -1,14 +1,50 @@
-.home, .faces { position: absolute; inset: 0; }
-.lights { position: absolute; inset: 0; width: 1280px; height: 832px; animation: sweep 8s ease-in-out infinite alternate; }
+.home { position: absolute; inset: 0; }
+.faces {
+  --crowd-height: min(65vw, 100vh);
+  position: fixed;
+  inset: auto 0 0;
+  height: var(--crowd-height);
+  pointer-events: none;
+}
+.lights { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: sweep 8s ease-in-out infinite alternate; }
 @keyframes sweep { from { transform: translateX(-18px) scale(1.06); } to { transform: translateX(18px) scale(1.06); } }
 .face {
+  --drop: calc(100vh - (1 - var(--top)) * var(--crowd-height) + 100%);
+  --fall: cubic-bezier(.333, 0, .667, .333);
+  --rise: cubic-bezier(.333, .667, .667, 1);
   position: absolute;
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
-  animation: entrance 660ms cubic-bezier(.25,.64,.37,1.15) var(--delay) both, bounce 2.9s ease-in-out calc(var(--delay) + 680ms) infinite;
+  transform-origin: center bottom;
+  animation: drop var(--duration) var(--fall) var(--delay) backwards,
+    settle var(--duration) ease-out var(--delay) backwards;
 }
-@keyframes entrance { from { transform: translateY(-650px); } to { transform: translateY(0); } }
-@keyframes bounce { 0%, 75%, 100% { translate: 0 0; } 84% { translate: 0 -12px; } }
+.face img { animation: roll var(--duration) ease-out var(--delay) backwards; }
+
+/* Shorter arcs after each impact keep the downward acceleration consistent. */
+@keyframes drop {
+  from { translate: 0 calc(-1 * var(--drop)); }
+  48%, 82%, 95% { translate: 0 0; animation-timing-function: var(--rise); }
+  65% { translate: 0 calc(-.125 * var(--drop)); }
+  88.5% { translate: 0 calc(-.018 * var(--drop)); }
+  97.5% { translate: 0 calc(-.0027 * var(--drop)); }
+  to { translate: 0 0; }
+}
+@keyframes settle {
+  from { transform: translateX(var(--drift)); }
+  to { transform: translateX(0); }
+  45%, 54%, 79%, 86% { scale: 1; }
+  48% { scale: 1.055 .945; }
+  82% { scale: 1.02 .98; }
+}
+@keyframes roll {
+  from { rotate: var(--spin); }
+  to { rotate: 0deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .face, .face img { animation: none; }
+}
 .title { position: absolute; left: 195.33px; top: 58px; }
 .title img { width: 889.34px; height: 394.32px; }
 .actions { position: absolute; top: 524px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 16px; }
