@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { FAILED_RECORDING_COMMENT } from '../src/contracts.js'
+import {
+  createGameRequestSchema,
+  FAILED_RECORDING_COMMENT,
+  performanceResponseSchema,
+} from '../src/contracts.js'
 import { runMigrations } from '../src/db/migrate.js'
 import { createTestDatabase, type TestDatabase } from './helpers/pg.js'
 
@@ -316,5 +320,46 @@ describe('PostgreSQL migrations and schema constraints', () => {
       score: null,
       comment: FAILED_RECORDING_COMMENT,
     })
+  })
+
+  it('produces RFC 4122 UUIDs from PostgreSQL gen_random_uuid() that satisfy Zod v4 schemas', async () => {
+    const res = await db.pool.query<{ id: string }>(
+      'SELECT gen_random_uuid()::text AS id FROM generate_series(1, 5)',
+    )
+    const ids = res.rows.map((row) => row.id)
+    expect(ids).toHaveLength(5)
+
+    const gameParse = createGameRequestSchema.safeParse({
+      id: ids[0],
+      line: '대사',
+      emotions: ['분노', '기쁨', '슬픔', '놀람'],
+      players: [
+        { id: ids[1], name: '수빈' },
+        { id: ids[2], name: '정우' },
+        { id: ids[3], name: '민수' },
+      ],
+      consentVersion: 'v1',
+    })
+    expect(gameParse.success).toBe(true)
+
+    const perfParse = performanceResponseSchema.safeParse({
+      id: ids[4],
+      playerId: ids[1],
+      roundNo: 1,
+      status: 'pending',
+      faceScore: null,
+      voiceScore: null,
+      actingScore: null,
+      score: null,
+      comment: null,
+      hasVideo: true,
+      hasThumbnail: false,
+      model: null,
+      promptVersion: null,
+      scoringDurationMs: null,
+      createdAt: '2026-04-16T06:21:05.000Z',
+      scoredAt: null,
+    })
+    expect(perfParse.success).toBe(true)
   })
 })

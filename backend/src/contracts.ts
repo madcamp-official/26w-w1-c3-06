@@ -2,8 +2,39 @@ import { z } from 'zod'
 
 export const FAILED_RECORDING_COMMENT = '이 장면의 점수를 계산하지 못했어요.' as const
 
-const isoDatetimeSchema = z.string().datetime({ offset: true })
-const trimmedEmotionSchema = z.string().trim().min(1).max(40)
+export function codePointLength(value: string): number {
+  let count = 0
+  for (let i = 0; i < value.length; ) {
+    const cp = value.codePointAt(i)
+    i += cp !== undefined && cp > 0xffff ? 2 : 1
+    count += 1
+  }
+  return count
+}
+
+function withCodePointBounds(schema: z.ZodString, min: number, max: number) {
+  const withMin =
+    min > 0
+      ? schema.refine((value) => codePointLength(value) >= min, {
+          message: `Must contain at least ${min} character(s)`,
+        })
+      : schema
+  return withMin.refine((value) => codePointLength(value) <= max, {
+    message: `Must contain at most ${max} character(s)`,
+  })
+}
+
+function codePointString(min: number, max: number) {
+  return withCodePointBounds(z.string(), min, max)
+}
+
+function trimmedCodePointString(min: number, max: number) {
+  return withCodePointBounds(z.string().trim(), min, max)
+}
+
+const isoDatetimeSchema = z.iso.datetime({ offset: true })
+const trimmedEmotionSchema = trimmedCodePointString(1, 40)
+const emotionResponseSchema = codePointString(1, 40)
 
 export const errorResponseSchema = z.object({
   error: z.object({
@@ -22,13 +53,13 @@ export const createDeviceResponseSchema = z.object({
 })
 
 export const createGamePlayerSchema = z.object({
-  id: z.string().uuid(),
-  name: z.string().trim().min(1).max(16),
+  id: z.uuid(),
+  name: trimmedCodePointString(1, 16),
 })
 
 export const createGameRequestSchema = z.object({
-  id: z.string().uuid(),
-  line: z.string().trim().min(1).max(200),
+  id: z.uuid(),
+  line: trimmedCodePointString(1, 200),
   emotions: z
     .tuple([trimmedEmotionSchema, trimmedEmotionSchema, trimmedEmotionSchema, trimmedEmotionSchema])
     .refine((items) => new Set(items).size === 4, {
@@ -41,7 +72,7 @@ export const createGameRequestSchema = z.object({
     .refine((players) => new Set(players.map((player) => player.id)).size === players.length, {
       message: 'Player IDs must be distinct',
     }),
-  consentVersion: z.string().trim().min(1).max(32),
+  consentVersion: trimmedCodePointString(1, 32),
 })
 
 export const performanceStatusSchema = z.enum(['pending', 'scoring', 'scored', 'failed'])
@@ -49,15 +80,15 @@ export const gameStatusSchema = z.enum(['playing', 'completed'])
 export const scorerKindSchema = z.enum(['mock', 'gemini'])
 
 export const performanceResponseSchema = z.object({
-  id: z.string().uuid(),
-  playerId: z.string().uuid(),
+  id: z.uuid(),
+  playerId: z.uuid(),
   roundNo: z.number().int().min(1).max(4),
   status: performanceStatusSchema,
   faceScore: z.number().int().min(0).max(50).nullable(),
   voiceScore: z.number().int().min(0).max(30).nullable(),
   actingScore: z.number().int().min(0).max(20).nullable(),
   score: z.number().int().min(0).max(100).nullable(),
-  comment: z.string().max(35).nullable(),
+  comment: codePointString(0, 35).nullable(),
   hasVideo: z.boolean(),
   hasThumbnail: z.boolean(),
   model: z.string().nullable(),
@@ -68,9 +99,9 @@ export const performanceResponseSchema = z.object({
 })
 
 export const playerSummaryResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
   position: z.number().int().min(0).max(3),
-  name: z.string().min(1).max(16),
+  name: codePointString(1, 16),
   totalScore: z.number().int().min(0).max(400).nullable(),
   finalRank: z.number().int().min(1).max(4).nullable(),
 })
@@ -80,17 +111,17 @@ export const playerDetailResponseSchema = playerSummaryResponseSchema.extend({
 })
 
 const gameResponseBaseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
   status: gameStatusSchema,
-  line: z.string().min(1).max(200),
+  line: codePointString(1, 200),
   emotions: z.tuple([
-    trimmedEmotionSchema,
-    trimmedEmotionSchema,
-    trimmedEmotionSchema,
-    trimmedEmotionSchema,
+    emotionResponseSchema,
+    emotionResponseSchema,
+    emotionResponseSchema,
+    emotionResponseSchema,
   ]),
   scorer: scorerKindSchema,
-  consentVersion: z.string().min(1).max(32),
+  consentVersion: codePointString(1, 32),
   consentedAt: isoDatetimeSchema,
   createdAt: isoDatetimeSchema,
   completedAt: isoDatetimeSchema.nullable(),
@@ -106,7 +137,7 @@ export const gameDetailResponseSchema = gameResponseBaseSchema.extend({
 
 export const rescoreResponseSchema = z.object({
   queuedCount: z.number().int().min(0),
-  performanceIds: z.array(z.string().uuid()),
+  performanceIds: z.array(z.uuid()),
 })
 
 export const signedMediaUrlResponseSchema = z.object({
@@ -119,56 +150,48 @@ export const leaderboardQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
 
-export const deviceLeaderboardItemSchema = z
-  .object({
-    rank: z.number().int().min(1),
-    gameId: z.string().uuid(),
-    playerId: z.string().uuid(),
-    name: z.string().min(1).max(16),
-    totalScore: z.number().int().min(0).max(400),
-    line: z.string().min(1).max(200),
-    completedAt: isoDatetimeSchema,
-    bestPerformanceId: z.string().uuid().nullable(),
-    bestEmotion: z.string().min(1).max(40).nullable(),
-  })
-  .strict()
+export const deviceLeaderboardItemSchema = z.strictObject({
+  rank: z.number().int().min(1),
+  gameId: z.uuid(),
+  playerId: z.uuid(),
+  name: codePointString(1, 16),
+  totalScore: z.number().int().min(0).max(400),
+  line: codePointString(1, 200),
+  completedAt: isoDatetimeSchema,
+  bestPerformanceId: z.uuid().nullable(),
+  bestEmotion: emotionResponseSchema.nullable(),
+})
 
-export const publicLeaderboardItemSchema = z
-  .object({
-    rank: z.number().int().min(1),
-    name: z.string().min(1).max(16),
-    totalScore: z.number().int().min(0).max(400),
-    line: z.string().min(1).max(200),
-    completedAt: isoDatetimeSchema,
-  })
-  .strict()
+export const publicLeaderboardItemSchema = z.strictObject({
+  rank: z.number().int().min(1),
+  name: codePointString(1, 16),
+  totalScore: z.number().int().min(0).max(400),
+  line: codePointString(1, 200),
+  completedAt: isoDatetimeSchema,
+})
 
-export const deviceLeaderboardResponseSchema = z
-  .object({
-    scope: z.literal('device'),
-    items: z.array(deviceLeaderboardItemSchema),
-  })
-  .strict()
+export const deviceLeaderboardResponseSchema = z.strictObject({
+  scope: z.literal('device'),
+  items: z.array(deviceLeaderboardItemSchema),
+})
 
-export const publicLeaderboardResponseSchema = z
-  .object({
-    scope: z.literal('all'),
-    items: z.array(publicLeaderboardItemSchema),
-  })
-  .strict()
+export const publicLeaderboardResponseSchema = z.strictObject({
+  scope: z.literal('all'),
+  items: z.array(publicLeaderboardItemSchema),
+})
 
 export const roundParamsSchema = z.object({
-  gameId: z.string().uuid(),
-  playerId: z.string().uuid(),
+  gameId: z.uuid(),
+  playerId: z.uuid(),
   round: z.coerce.number().int().min(1).max(4),
 })
 
 export const gameIdParamsSchema = z.object({
-  gameId: z.string().uuid(),
+  gameId: z.uuid(),
 })
 
 export const performanceIdParamsSchema = z.object({
-  performanceId: z.string().uuid(),
+  performanceId: z.uuid(),
 })
 
 export type ErrorResponse = z.infer<typeof errorResponseSchema>
