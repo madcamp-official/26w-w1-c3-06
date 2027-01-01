@@ -11,13 +11,29 @@ import {
   geminiEvaluationSchema,
   type GeminiEvaluation,
 } from './gemini-score.js'
-import { ScorerError, type RawScoreResult, type Scorer, type ScorerInput } from './scorer.js'
+import {
+  computeWeightedScore,
+  ScorerError,
+  type RawScoreResult,
+  type Scorer,
+  type ScorerInput,
+} from './scorer.js'
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen' as const
 export const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com' as const
 export const GEMINI_VIDEO_FPS = 5 as const
-export const GEMINI_TIMEOUT_MS = 20_000 as const
+export const GEMINI_TIMEOUT_MS = 30_000 as const
+export const GEMINI_SAMPLE_DEADLINE_MS = 27_000 as const
 export const GEMINI_RETRY_DELAY_MS = 1_000 as const
+export type GeminiSamples = 1 | 3
+export const DEFAULT_GEMINI_SAMPLES = 1 as const
+
+const RETRYABLE_FINISH_REASONS = new Set([
+  'MAX_TOKENS',
+  'MALFORMED_RESPONSE',
+  'OTHER',
+  'RECITATION',
+])
 
 const MAX_ERROR_DETAIL_CHARS = 500
 const LONG_BASE64_PATTERN = /[A-Za-z0-9+/=]{128,}/g
@@ -74,6 +90,24 @@ export interface GeminiScorerOptions {
   readonly model?: string
   readonly baseUrl?: string
   readonly fetchImpl?: typeof fetch
+  readonly samples?: GeminiSamples
+  readonly sampleDeadlineMs?: number
+}
+
+export interface IndexedSampleResult<T> {
+  readonly sampleIndex: number
+  readonly totalScore: number
+  readonly result: T
+}
+
+export function selectMedianSample<T>(samples: readonly IndexedSampleResult<T>[]): T {
+  if (samples.length === 0) {
+    throw new Error('selectMedianSample requires at least one sample')
+  }
+  const sorted = [...samples].sort(
+    (a, b) => a.totalScore - b.totalScore || a.sampleIndex - b.sampleIndex,
+  )
+  return sorted[Math.floor((sorted.length - 1) / 2)]!.result
 }
 
 export interface GeminiModalityTokenCount {
@@ -163,9 +197,11 @@ function formatZodIssues(error: z.ZodError): string {
 export class GeminiScorer implements Scorer {
   readonly kind = 'gemini' as const
   readonly model: string
+  readonly samples: GeminiSamples
   private readonly apiKey: string
   private readonly baseUrl: string
   private readonly fetchImpl: typeof fetch
+  private readonly sampleDeadlineMs: number
 
   constructor(options: GeminiScorerOptions) {
     const apiKey = options.apiKey.trim()
@@ -180,10 +216,24 @@ export class GeminiScorer implements Scorer {
     if (baseUrl.length === 0) {
       throw new Error('GeminiScorer requires a non-empty baseUrl')
     }
+    const samples = options.samples ?? DEFAULT_GEMINI_SAMPLES
+    if (samples !== 1 && samples !== 3) {
+      throw new Error('GeminiScorer samples must be 1 or 3')
+    }
+    const sampleDeadlineMs = options.sampleDeadlineMs ?? GEMINI_SAMPLE_DEADLINE_MS
+    if (
+      typeof sampleDeadlineMs !== 'number' ||
+      !Number.isFinite(sampleDeadlineMs) ||
+      sampleDeadlineMs <= 0
+    ) {
+      throw new Error('GeminiScorer sampleDeadlineMs must be a positive finite number')
+    }
     this.apiKey = apiKey
     this.model = model
+    this.samples = samples
     this.baseUrl = baseUrl
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch
+    this.sampleDeadlineMs = sampleDeadlineMs
   }
 
   async score(input: ScorerInput, signal: AbortSignal): Promise<RawScoreResult> {
@@ -248,8 +298,170 @@ export class GeminiScorer implements Scorer {
       },
     }
 
+    const requestBodyJson = JSON.stringify(requestBody)
     const endpoint = `${this.baseUrl}/v1beta/models/${encodeURIComponent(this.model)}:generateContent`
 
+    if (this.samples === 1) {
+      return this.scoreSingleSample(endpoint, requestBodyJson, signal, startedAt)
+    }
+
+    return this.scoreMultiSample(endpoint, requestBodyJson, signal, startedAt)
+  }
+
+  private scoreMultiSample(
+    endpoint: string,
+    requestBodyJson: string,
+    signal: AbortSignal,
+    startedAt: number,
+  ): Promise<GeminiScoreDetailedResult> {
+    if (signal.aborted) {
+      return Promise.reject(abortToError(signal, this.apiKey))
+    }
+
+    return new Promise<GeminiScoreDetailedResult>((resolve, reject) => {
+      const sampleController = new AbortController()
+      const succeeded: IndexedSampleResult<GeminiScoreDetailedResult>[] = []
+      const failures: unknown[] = []
+      let settled = false
+      let deadlineElapsed = false
+      let completedCount = 0
+      let deadlineTimer: NodeJS.Timeout | undefined
+
+      const cleanup = (): void => {
+        if (deadlineTimer !== undefined) {
+          clearTimeout(deadlineTimer)
+          deadlineTimer = undefined
+        }
+        signal.removeEventListener('abort', onOuterAbort)
+      }
+
+      const buildSelectedResult = (): GeminiScoreDetailedResult => {
+        const chosen = selectMedianSample(succeeded)
+        return {
+          ...chosen,
+          durationMs: Math.max(0, Date.now() - startedAt),
+        }
+      }
+
+      const settleResolve = (result: GeminiScoreDetailedResult): void => {
+        if (settled) {
+          return
+        }
+        settled = true
+        cleanup()
+        resolve(result)
+      }
+
+      const settleReject = (err: unknown): void => {
+        if (settled) {
+          return
+        }
+        settled = true
+        cleanup()
+        reject(err)
+      }
+
+      const buildAggregateFailure = (): ScorerError => {
+        const retryable = failures.some((e) => !(e instanceof ScorerError) || e.retryable)
+        const scorerErrors = failures.filter((e): e is ScorerError => e instanceof ScorerError)
+        const primaryError =
+          scorerErrors.find((e) => e.retryable && e.statusCode !== undefined) ??
+          scorerErrors.find((e) => e.statusCode !== undefined) ??
+          scorerErrors.find((e) => e.retryable) ??
+          scorerErrors[0]
+        const rawDetail =
+          primaryError?.message ??
+          (failures[0] instanceof Error
+            ? sanitizeErrorText(failures[0].message, this.apiKey)
+            : 'All Gemini scoring samples failed')
+        const message = sanitizeErrorText(
+          `All ${this.samples} Gemini scoring samples failed: ${rawDetail}`,
+          this.apiKey,
+        )
+        return new ScorerError(message, {
+          retryable,
+          ...(primaryError?.statusCode !== undefined
+            ? { statusCode: primaryError.statusCode }
+            : {}),
+        })
+      }
+
+      const onOuterAbort = (): void => {
+        if (settled) {
+          return
+        }
+        sampleController.abort(signal.reason)
+        if (signal.reason === 'timeout' && succeeded.length > 0) {
+          settleResolve(buildSelectedResult())
+          return
+        }
+        settleReject(abortToError(signal, this.apiKey))
+      }
+
+      signal.addEventListener('abort', onOuterAbort, { once: true })
+      if (signal.aborted) {
+        onOuterAbort()
+        return
+      }
+
+      const remainingDeadlineMs = Math.max(1, this.sampleDeadlineMs - (Date.now() - startedAt))
+      deadlineTimer = setTimeout(() => {
+        if (settled) {
+          return
+        }
+        deadlineElapsed = true
+        if (succeeded.length > 0) {
+          sampleController.abort('sample_deadline')
+          settleResolve(buildSelectedResult())
+        }
+      }, remainingDeadlineMs)
+      deadlineTimer.unref?.()
+
+      for (let sampleIndex = 0; sampleIndex < this.samples; sampleIndex++) {
+        void this.scoreSingleSample(endpoint, requestBodyJson, sampleController.signal, startedAt)
+          .then((result) => {
+            if (settled) {
+              return
+            }
+            const totalScore = computeWeightedScore(result.raw).score
+            succeeded.push({ sampleIndex, totalScore, result })
+            completedCount += 1
+
+            if (deadlineElapsed) {
+              sampleController.abort('sample_deadline')
+              settleResolve(buildSelectedResult())
+              return
+            }
+
+            if (completedCount === this.samples) {
+              settleResolve(buildSelectedResult())
+            }
+          })
+          .catch((err: unknown) => {
+            if (settled) {
+              return
+            }
+            failures.push(err)
+            completedCount += 1
+
+            if (completedCount === this.samples) {
+              if (succeeded.length > 0) {
+                settleResolve(buildSelectedResult())
+              } else {
+                settleReject(buildAggregateFailure())
+              }
+            }
+          })
+      }
+    })
+  }
+
+  private async scoreSingleSample(
+    endpoint: string,
+    requestBodyJson: string,
+    signal: AbortSignal,
+    startedAt: number,
+  ): Promise<GeminiScoreDetailedResult> {
     let response: Response
     try {
       response = await this.fetchImpl(endpoint, {
@@ -258,7 +470,7 @@ export class GeminiScorer implements Scorer {
           'content-type': 'application/json',
           'x-goog-api-key': this.apiKey,
         },
-        body: JSON.stringify(requestBody),
+        body: requestBodyJson,
         signal,
       })
     } catch (err) {
@@ -320,10 +532,13 @@ export class GeminiScorer implements Scorer {
       throw new ScorerError('Gemini API returned no candidates', { retryable: false })
     }
 
-    if (candidate.finishReason !== 'STOP') {
+    const finishReason = candidate.finishReason
+    if (finishReason !== 'STOP') {
       throw new ScorerError(
-        `Gemini candidate finished with non-STOP reason: ${candidate.finishReason ?? 'UNKNOWN'}`,
-        { retryable: false },
+        `Gemini candidate finished with non-STOP reason: ${finishReason ?? 'UNKNOWN'}`,
+        {
+          retryable: finishReason !== undefined && RETRYABLE_FINISH_REASONS.has(finishReason),
+        },
       )
     }
 
@@ -332,21 +547,21 @@ export class GeminiScorer implements Scorer {
       .map((part) => part.text as string)
     const responseText = textParts.join('').trim()
     if (responseText.length === 0) {
-      throw new ScorerError('Gemini API returned empty response text', { retryable: false })
+      throw new ScorerError('Gemini API returned empty response text', { retryable: true })
     }
 
     let parsedEvaluation: unknown
     try {
       parsedEvaluation = JSON.parse(responseText)
     } catch {
-      throw new ScorerError('Gemini response text is not valid JSON', { retryable: false })
+      throw new ScorerError('Gemini response text is not valid JSON', { retryable: true })
     }
 
     const evaluationResult = geminiEvaluationSchema.safeParse(parsedEvaluation)
     if (!evaluationResult.success) {
       throw new ScorerError(
         `Gemini evaluation failed schema validation: ${formatZodIssues(evaluationResult.error)}`,
-        { retryable: false },
+        { retryable: true },
       )
     }
 
