@@ -658,4 +658,150 @@ describe('ScoringQueue with real PostgreSQL', () => {
       comment: '재채점에 성공했어요.',
     })
   })
+
+  it('enforces timeout, frees concurrency slot, and discards late results when scorer ignores AbortSignal', async () => {
+    const seeded = await seedGame(db, ['민수', '지영', '현우'])
+    const perf1Id = await insertPerformance(db, {
+      gameId: seeded.gameId,
+      playerId: seeded.playerIds[0]!,
+      roundNo: 1,
+      status: 'pending',
+    })
+    const perf2Id = await insertPerformance(db, {
+      gameId: seeded.gameId,
+      playerId: seeded.playerIds[0]!,
+      roundNo: 2,
+      status: 'pending',
+    })
+    const perf3Id = await insertPerformance(db, {
+      gameId: seeded.gameId,
+      playerId: seeded.playerIds[0]!,
+      roundNo: 3,
+      status: 'pending',
+    })
+
+    const unhandledRejections: unknown[] = []
+    const onUnhandledRejection = (reason: unknown): void => {
+      unhandledRejections.push(reason)
+    }
+    process.on('unhandledRejection', onUnhandledRejection)
+
+    try {
+      let perf1Attempts = 0
+      const scorer = new MockScorer({
+        handler: (input) => {
+          if (input.videoPath.includes(perf1Id)) {
+            perf1Attempts += 1
+            return new Promise((resolve) => {
+              setTimeout(() => {
+                resolve({
+                  face: 10,
+                  voice: 10,
+                  acting: 10,
+                  comment: '늦게 도착한 채점 결과예요.',
+                  model: 'mock-v1',
+                  promptVersion: 'v1',
+                })
+              }, 200)
+            })
+          }
+          if (input.videoPath.includes(perf3Id)) {
+            return new Promise((_resolve, reject) => {
+              setTimeout(() => {
+                reject(new Error('late hung rejection'))
+              }, 100)
+            })
+          }
+          return Promise.resolve({
+            face: 8,
+            voice: 7,
+            acting: 9,
+            comment: '빠르게 채점된 연기예요.',
+            model: 'mock-v1',
+            promptVersion: 'v1',
+          })
+        },
+      })
+
+      const queue = new ScoringQueue({
+        pool: db.pool,
+        storage,
+        scorer,
+        maxConcurrency: 1,
+        timeoutMs: 40,
+        maxRetries: 1,
+      })
+
+      queue.enqueue(perf1Id, seeded.gameId)
+      queue.enqueue(perf2Id, seeded.gameId)
+      await queue.waitForIdle()
+
+      expect(perf1Attempts).toBe(2)
+
+      const immediateRows = (
+        await db.pool.query<{
+          id: string
+          status: string
+          face_score: number | null
+          voice_score: number | null
+          acting_score: number | null
+          score: number | null
+        }>(
+          `SELECT id, status, face_score, voice_score, acting_score, score
+           FROM performances
+           WHERE id = ANY($1::uuid[])`,
+          [[perf1Id, perf2Id]],
+        )
+      ).rows
+      const immediateById = new Map(immediateRows.map((r) => [r.id, r]))
+
+      expect(immediateById.get(perf1Id)).toEqual({
+        id: perf1Id,
+        status: 'failed',
+        face_score: null,
+        voice_score: null,
+        acting_score: null,
+        score: null,
+      })
+      expect(immediateById.get(perf2Id)).toEqual({
+        id: perf2Id,
+        status: 'scored',
+        face_score: 40,
+        voice_score: 21,
+        acting_score: 18,
+        score: 79,
+      })
+
+      queue.enqueue(perf3Id, seeded.gameId)
+      await queue.waitForIdle()
+
+      await new Promise((resolve) => setTimeout(resolve, 250))
+
+      const afterRow = (
+        await db.pool.query<{
+          status: string
+          face_score: number | null
+          voice_score: number | null
+          acting_score: number | null
+          score: number | null
+        }>(
+          `SELECT status, face_score, voice_score, acting_score, score
+           FROM performances
+           WHERE id = $1`,
+          [perf1Id],
+        )
+      ).rows[0]
+
+      expect(afterRow).toEqual({
+        status: 'failed',
+        face_score: null,
+        voice_score: null,
+        acting_score: null,
+        score: null,
+      })
+      expect(unhandledRejections).toEqual([])
+    } finally {
+      process.off('unhandledRejection', onUnhandledRejection)
+    }
+  })
 })

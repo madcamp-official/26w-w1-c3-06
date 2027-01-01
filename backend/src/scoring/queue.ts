@@ -294,26 +294,44 @@ export class ScoringQueue {
       }
 
       const attemptController = new AbortController()
-      const onTaskAbort = (): void => {
-        attemptController.abort(taskController.signal.reason)
-      }
-      taskController.signal.addEventListener('abort', onTaskAbort, { once: true })
-
-      const timeoutId = setTimeout(() => {
-        attemptController.abort('timeout')
-      }, this.timeoutMs)
-      timeoutId.unref?.()
+      let timeoutId: NodeJS.Timeout | undefined
+      let onTaskAbort: (() => void) | undefined
 
       try {
-        const raw = await this.scorer.score(
-          {
-            videoPath,
-            videoMime: claimed.video_mime,
-            line: claimed.line,
-            emotion: claimed.emotion,
-          },
-          attemptController.signal,
+        const scorerPromise = Promise.resolve().then(() =>
+          this.scorer.score(
+            {
+              videoPath,
+              videoMime: claimed.video_mime,
+              line: claimed.line,
+              emotion: claimed.emotion,
+            },
+            attemptController.signal,
+          ),
         )
+        scorerPromise.catch(() => undefined)
+
+        const abortOrTimeoutPromise = new Promise<never>((_resolve, reject) => {
+          onTaskAbort = (): void => {
+            const reason: unknown = taskController.signal.reason
+            attemptController.abort(reason)
+            reject(new Error(typeof reason === 'string' ? reason : 'Scoring aborted'))
+          }
+          taskController.signal.addEventListener('abort', onTaskAbort, { once: true })
+
+          if (taskController.signal.aborted) {
+            onTaskAbort()
+            return
+          }
+
+          timeoutId = setTimeout(() => {
+            attemptController.abort('timeout')
+            reject(new Error(`Scoring attempt timed out after ${this.timeoutMs}ms`))
+          }, this.timeoutMs)
+          timeoutId.unref?.()
+        })
+
+        const raw = await Promise.race([scorerPromise, abortOrTimeoutPromise])
         const weighted = computeWeightedScore(raw)
 
         if (this.shuttingDown || taskController.signal.aborted) {
@@ -346,8 +364,12 @@ export class ScoringQueue {
           return
         }
       } finally {
-        clearTimeout(timeoutId)
-        taskController.signal.removeEventListener('abort', onTaskAbort)
+        if (timeoutId !== undefined) {
+          clearTimeout(timeoutId)
+        }
+        if (onTaskAbort !== undefined) {
+          taskController.signal.removeEventListener('abort', onTaskAbort)
+        }
       }
     }
   }
