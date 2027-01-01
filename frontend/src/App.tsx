@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { gameAnnouncement } from './game/announcement'
 import { drawGame } from './game/draw'
 import type { Actor, GameRecord } from './game/machine'
 import { useGame } from './game/useGame'
@@ -73,9 +74,12 @@ function Play({ session, again, home, stream, stop }: GameSessionProps & { strea
   }, [destination, navigate, pathname, search])
 
   if (phase.kind !== 'result') {
-    return destination === drawPath ? <DrawScreen game={game} seconds={seconds} spin={() => {
-      dispatch({ type: 'draw', draw: drawGame(), now: performance.now() })
-    }} /> : <RoundScreen game={game} stream={stream} seconds={seconds} remaining={remaining} />
+    return <>
+      <p className="sr-only" role="status" aria-atomic="true">{gameAnnouncement(game)}</p>
+      {destination === drawPath ? <DrawScreen game={game} seconds={seconds} spin={() => {
+        dispatch({ type: 'draw', draw: drawGame(), now: performance.now() })
+      }} /> : <RoundScreen game={game} stream={stream} seconds={seconds} remaining={remaining} />}
+    </>
   }
   if (game.draw) {
     const record: GameRecord = {
