@@ -2,7 +2,7 @@ import multipart from '@fastify/multipart'
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify'
 import type { Pool } from 'pg'
 import { ZodError } from 'zod'
-import type { AppConfig } from './config.js'
+import { ConfigError, type AppConfig } from './config.js'
 import { codePointLength } from './contracts.js'
 import { AppError, formatErrorBody } from './errors.js'
 import { redactMediaSignatureFromUrl } from './media/signing.js'
@@ -21,6 +21,11 @@ import { registerHealthRoutes } from './routes/health.js'
 import { registerLeaderboardRoutes } from './routes/leaderboard.js'
 import { registerMediaRoutes } from './routes/media.js'
 import { registerPerformanceRoutes } from './routes/performances.js'
+import {
+  GEMINI_RETRY_DELAY_MS,
+  GEMINI_TIMEOUT_MS,
+  GeminiScorer,
+} from './scoring/gemini-scorer.js'
 import { MockScorer } from './scoring/mock-scorer.js'
 import { ScoringQueue } from './scoring/queue.js'
 import type { Scorer } from './scoring/scorer.js'
@@ -28,6 +33,9 @@ import type { Scorer } from './scoring/scorer.js'
 const LOG_REDACT_PATHS = [
   'req.headers.authorization',
   'req.headers["authorization"]',
+  'req.headers["x-goog-api-key"]',
+  '*.apiKey',
+  '*.geminiApiKey',
   '*.token',
   '*.sig',
   '*.signature',
@@ -50,6 +58,7 @@ export interface BuildAppOptions {
     readonly maxConcurrency?: number
     readonly timeoutMs?: number
     readonly maxRetries?: number
+    readonly retryDelayMs?: number
   }
   readonly logger?: FastifyServerOptions['logger']
   readonly now?: () => number
@@ -151,6 +160,19 @@ function toFastifyTrustProxy(value: boolean | number): FastifyServerOptions['tru
   return (_address: string, hop: number) => hop < value
 }
 
+function createScorer(config: AppConfig): Scorer {
+  if (config.scorer === 'gemini') {
+    if (!config.geminiApiKey) {
+      throw new ConfigError('GEMINI_API_KEY is required when SCORER is "gemini"')
+    }
+    return new GeminiScorer({
+      apiKey: config.geminiApiKey,
+      model: config.geminiModel,
+    })
+  }
+  return new MockScorer()
+}
+
 export function buildApp(options: BuildAppOptions): BuiltApp {
   const app = Fastify({
     bodyLimit: JSON_BODY_LIMIT_BYTES,
@@ -159,19 +181,22 @@ export function buildApp(options: BuildAppOptions): BuiltApp {
   })
 
   const storage = new MediaStorage(options.config.mediaDir)
-  const scorer = options.scorer ?? new MockScorer()
+  const scorer = options.scorer ?? createScorer(options.config)
   const rateLimiter = options.rateLimiter ?? new RateLimiter()
   const rateLimits: RateLimitConfig = {
     ...DEFAULT_RATE_LIMITS,
     ...options.rateLimits,
   }
+  const defaultTimeoutMs = scorer.kind === 'gemini' ? GEMINI_TIMEOUT_MS : undefined
+  const defaultRetryDelayMs = scorer.kind === 'gemini' ? GEMINI_RETRY_DELAY_MS : undefined
   const scoringQueue = new ScoringQueue({
     pool: options.pool,
     storage,
     scorer,
     maxConcurrency: options.scoringQueueOptions?.maxConcurrency,
-    timeoutMs: options.scoringQueueOptions?.timeoutMs,
+    timeoutMs: options.scoringQueueOptions?.timeoutMs ?? defaultTimeoutMs,
     maxRetries: options.scoringQueueOptions?.maxRetries,
+    retryDelayMs: options.scoringQueueOptions?.retryDelayMs ?? defaultRetryDelayMs,
     logger: app.log,
   })
 

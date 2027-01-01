@@ -18,6 +18,8 @@ describe('loadConfig', () => {
       mediaDir: path.resolve('./data/media'),
       mediaUrlSecret: VALID_ENV.MEDIA_URL_SECRET,
       scorer: 'mock',
+      geminiApiKey: undefined,
+      geminiModel: 'gemini-4-hydrogen',
       publicLeaderboardIncludeMock: false,
       dailyScoringLimit: 500,
       trustProxy: false,
@@ -46,6 +48,8 @@ describe('loadConfig', () => {
       mediaDir: path.resolve('./tmp/uploads'),
       mediaUrlSecret: 's'.repeat(64),
       scorer: 'mock',
+      geminiApiKey: undefined,
+      geminiModel: 'gemini-4-hydrogen',
       publicLeaderboardIncludeMock: true,
       dailyScoringLimit: 120,
       trustProxy: 2,
@@ -77,10 +81,63 @@ describe('loadConfig', () => {
     )
   })
 
-  it('rejects any SCORER other than mock', () => {
+  it('supports SCORER=gemini with GEMINI_API_KEY and optional GEMINI_MODEL', () => {
+    const defaultModel = loadConfig({
+      ...VALID_ENV,
+      SCORER: 'gemini',
+      GEMINI_API_KEY: '  test-key-123  ',
+    })
+    expect(defaultModel.scorer).toBe('gemini')
+    expect(defaultModel.geminiApiKey).toBe('test-key-123')
+    expect(defaultModel.geminiModel).toBe('gemini-4-hydrogen')
+
+    const customModel = loadConfig({
+      ...VALID_ENV,
+      SCORER: 'gemini',
+      GEMINI_API_KEY: 'test-key-123',
+      GEMINI_MODEL: 'gemini-3.5-flash-lite',
+    })
+    expect(customModel.geminiModel).toBe('gemini-3.5-flash-lite')
+
+    const emptyModel = loadConfig({
+      ...VALID_ENV,
+      SCORER: 'gemini',
+      GEMINI_API_KEY: 'test-key-123',
+      GEMINI_MODEL: '',
+    })
+    expect(emptyModel.geminiModel).toBe('gemini-4-hydrogen')
+
+    const mockWithEmptyKey = loadConfig({
+      ...VALID_ENV,
+      SCORER: 'mock',
+      GEMINI_API_KEY: '',
+      GEMINI_MODEL: '',
+    })
+    expect(mockWithEmptyKey.scorer).toBe('mock')
+    expect(mockWithEmptyKey.geminiApiKey).toBeUndefined()
+    expect(mockWithEmptyKey.geminiModel).toBe('gemini-4-hydrogen')
+  })
+
+  it('rejects SCORER=gemini without non-empty GEMINI_API_KEY and invalid SCORER or GEMINI_MODEL', () => {
     expect(() => loadConfig({ ...VALID_ENV, SCORER: 'gemini' })).toThrow(ConfigError)
+    expect(() => loadConfig({ ...VALID_ENV, SCORER: 'gemini', GEMINI_API_KEY: '' })).toThrow(
+      ConfigError,
+    )
+    expect(() => loadConfig({ ...VALID_ENV, SCORER: 'gemini', GEMINI_API_KEY: '   ' })).toThrow(
+      ConfigError,
+    )
     expect(() => loadConfig({ ...VALID_ENV, SCORER: '' })).toThrow(ConfigError)
     expect(() => loadConfig({ ...VALID_ENV, SCORER: 'MOCK' })).toThrow(ConfigError)
+    expect(() => loadConfig({ ...VALID_ENV, SCORER: 'GEMINI' })).toThrow(ConfigError)
+    expect(() => loadConfig({ ...VALID_ENV, SCORER: 'openai' })).toThrow(ConfigError)
+    expect(() =>
+      loadConfig({
+        ...VALID_ENV,
+        SCORER: 'gemini',
+        GEMINI_API_KEY: 'k',
+        GEMINI_MODEL: '../evil',
+      }),
+    ).toThrow(ConfigError)
   })
 
   it('rejects invalid booleans, ports, limits, hosts, and trust proxy values', () => {

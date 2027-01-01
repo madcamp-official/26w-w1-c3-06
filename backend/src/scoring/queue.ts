@@ -2,11 +2,33 @@ import type { Pool } from 'pg'
 import type { MediaStorage } from '../media/storage.js'
 import type { VideoMime } from '../media/validation.js'
 import { finalizeGameIfReady } from './finalize.js'
-import { computeWeightedScore, type Scorer, type WeightedScore } from './scorer.js'
+import { computeWeightedScore, ScorerError, type Scorer, type WeightedScore } from './scorer.js'
 
 const DEFAULT_MAX_CONCURRENCY = 4
 const DEFAULT_TIMEOUT_MS = 10_000
 const DEFAULT_MAX_RETRIES = 1
+const DEFAULT_RETRY_DELAY_MS = 0
+
+function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) {
+    return Promise.reject(new Error(typeof signal.reason === 'string' ? signal.reason : 'Aborted'))
+  }
+  if (ms <= 0) {
+    return Promise.resolve()
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      reject(new Error(typeof signal.reason === 'string' ? signal.reason : 'Aborted'))
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    timer.unref?.()
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
 
 export interface ScoringQueueLogger {
   warn(obj: unknown, msg?: string): void
@@ -20,6 +42,7 @@ export interface ScoringQueueOptions {
   readonly maxConcurrency?: number
   readonly timeoutMs?: number
   readonly maxRetries?: number
+  readonly retryDelayMs?: number
   readonly logger?: ScoringQueueLogger
 }
 
@@ -44,6 +67,7 @@ export class ScoringQueue {
   private readonly maxConcurrency: number
   private readonly timeoutMs: number
   private readonly maxRetries: number
+  private readonly retryDelayMs: number
   private readonly logger?: ScoringQueueLogger
 
   private readonly pendingQueue: string[] = []
@@ -63,6 +87,7 @@ export class ScoringQueue {
     this.maxConcurrency = Math.max(1, options.maxConcurrency ?? DEFAULT_MAX_CONCURRENCY)
     this.timeoutMs = Math.max(1, options.timeoutMs ?? DEFAULT_TIMEOUT_MS)
     this.maxRetries = Math.max(0, options.maxRetries ?? DEFAULT_MAX_RETRIES)
+    this.retryDelayMs = Math.max(0, options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS)
     this.logger = options.logger
   }
 
@@ -296,6 +321,7 @@ export class ScoringQueue {
       const attemptController = new AbortController()
       let timeoutId: NodeJS.Timeout | undefined
       let onTaskAbort: (() => void) | undefined
+      let shouldRetry = false
 
       try {
         const scorerPromise = Promise.resolve().then(() =>
@@ -349,26 +375,39 @@ export class ScoringQueue {
           return
         }
 
+        const isRetryable = !(err instanceof ScorerError) || err.retryable
+
         this.logger?.warn(
           {
             performanceId: claimed.id,
             gameId: claimed.game_id,
             attempt: attempt + 1,
+            retryable: isRetryable,
             err,
           },
           'Scoring attempt failed',
         )
 
-        if (attempt >= this.maxRetries) {
+        if (!isRetryable || attempt >= this.maxRetries) {
           await this.markFailed(claimed.id, startedAt)
           return
         }
+
+        shouldRetry = true
       } finally {
         if (timeoutId !== undefined) {
           clearTimeout(timeoutId)
         }
         if (onTaskAbort !== undefined) {
           taskController.signal.removeEventListener('abort', onTaskAbort)
+        }
+      }
+
+      if (shouldRetry && this.retryDelayMs > 0) {
+        try {
+          await sleepAbortable(this.retryDelayMs, taskController.signal)
+        } catch {
+          return
         }
       }
     }
