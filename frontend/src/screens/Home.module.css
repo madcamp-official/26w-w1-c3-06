@@ -21,12 +21,12 @@
 .agreement input:checked { background: var(--violet); border-color: var(--violet); }
 .agreement input:checked::after { content: '✓'; display: grid; place-items: center; color: white; line-height: 25px; }
 .dialogActions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
-.form { display: grid; gap: 24px; }
+.form { display: grid; gap: 28px; }
 .count, .count > div { display: flex; align-items: center; }
 .count { justify-content: space-between; font-size: 20px; }
 .count > div { gap: 24px; font-size: 24px; }
 .count button { width: 50px; min-height: 46px; padding: 0; font-size: 27px; }
 .names { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 .names label { display: grid; gap: 6px; font-size: 16px; font-weight: 750; }
-.names input { width: 100%; min-width: 0; padding: 10px 14px; min-height: 52px; border: 2px solid transparent; background: var(--input); border-radius: 10px; color: var(--night); font-size: 19px; font-weight: 750; }
+.names input { width: 100%; min-width: 0; padding: 10px 14px; min-height: 54px; border: 2px solid transparent; background: var(--input); border-radius: 10px; color: var(--night); font-size: 19px; font-weight: 750; }
 .names input:focus { border-color: var(--violet); outline: none; }

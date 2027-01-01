@@ -12,7 +12,7 @@
 }
 .blocked strong { margin-top: 20px; font-size: 28px; font-weight: 900; }
 .blocked p { font-size: 18px; color: var(--on-stage-muted); }
-.devices { padding: 26px 28px 33px; display: grid; gap: 24px; color: var(--night); background: white; border-radius: var(--large-radius); }
+.devices { padding: 26px 28px 33px; display: grid; gap: 28px; color: var(--night); background: white; border-radius: var(--large-radius); }
 .devices h2 { font-size: 20px; font-weight: 850; }
 .devices p { margin-top: 5px; font-size: 18px; color: var(--muted); }
 .devices .instructions { margin-top: 0; color: var(--night); line-height: 1.45; }

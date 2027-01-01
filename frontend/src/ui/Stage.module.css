@@ -27,7 +27,7 @@
   inset: 0;
   background: url('/design/stage/dots.svg') center no-repeat;
 }
-.stage::after {
+.color .stage::after {
   inset: 0;
   background: radial-gradient(circle, #ffffff21 1.5px, transparent 1.8px) 0 0 / 44px 44px;
   animation: dots 9s linear infinite;
