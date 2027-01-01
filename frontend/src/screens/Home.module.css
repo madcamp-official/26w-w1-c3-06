@@ -1,0 +1,32 @@
+.home, .faces { position: absolute; inset: 0; }
+.lights { position: absolute; inset: 0; width: 1280px; height: 832px; animation: sweep 8s ease-in-out infinite alternate; }
+@keyframes sweep { from { transform: translateX(-18px) scale(1.06); } to { transform: translateX(18px) scale(1.06); } }
+.face {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  animation: entrance 660ms cubic-bezier(.25,.64,.37,1.15) var(--delay) both, bounce 2.9s ease-in-out calc(var(--delay) + 680ms) infinite;
+}
+@keyframes entrance { from { transform: translateY(-650px); } to { transform: translateY(0); } }
+@keyframes bounce { 0%, 75%, 100% { translate: 0 0; } 84% { translate: 0 -12px; } }
+.title { position: absolute; left: 195.33px; top: 58px; }
+.title img { width: 889.34px; height: 394.32px; }
+.actions { position: absolute; top: 524px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 16px; }
+.lower { top: 572px; }
+.terms { display: grid; grid-template-columns: 80px 1fr; gap: 14px 16px; margin: 0 0 20px; }
+.terms dt { color: var(--violet); font-weight: 850; font-size: 20px; }
+.terms dd { font-size: 18px; line-height: 1.42; margin: 0; }
+.agreement { min-height: 56px; display: flex; align-items: center; gap: 14px; background: var(--input); border-radius: 12px; padding: 10px 14px; font-size: 20px; font-weight: 850; }
+.agreement input { appearance: none; flex: 0 0 29px; height: 29px; margin: 0; border: 2px solid var(--lilac-deep); border-radius: 6px; background: white; cursor: pointer; }
+.agreement input:checked { background: var(--violet); border-color: var(--violet); }
+.agreement input:checked::after { content: '✓'; display: grid; place-items: center; color: white; line-height: 25px; }
+.dialogActions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.form { display: grid; gap: 24px; }
+.count, .count > div { display: flex; align-items: center; }
+.count { justify-content: space-between; font-size: 20px; }
+.count > div { gap: 24px; font-size: 24px; }
+.count button { width: 50px; min-height: 46px; padding: 0; font-size: 27px; }
+.names { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.names label { display: grid; gap: 6px; font-size: 16px; font-weight: 750; }
+.names input { width: 100%; min-width: 0; padding: 10px 14px; min-height: 52px; border: 2px solid transparent; background: var(--input); border-radius: 10px; color: var(--night); font-size: 19px; font-weight: 750; }
+.names input:focus { border-color: var(--violet); outline: none; }
