@@ -1,0 +1,84 @@
+import { useEffect, useReducer, useRef, useState } from 'react'
+import { recordScene } from '../media/recording'
+import { type RecordRepository, saveOnce } from '../services/records'
+import { rateScene, type ScoringService } from '../services/scoring'
+import { createGame, currentActor, deadline, gameReducer, pendingRecord, type Actor } from './machine'
+
+export function useGame(
+  id: string,
+  actors: readonly Actor[],
+  stream: MediaStream | null,
+  scoring: ScoringService,
+  records: RecordRepository,
+) {
+  const [game, dispatch] = useReducer(gameReducer, { id, actors }, input => createGame(input.id, input.actors))
+  const [now, setNow] = useState(performance.now)
+  const [save] = useState(() => saveOnce(records))
+  const camera = useRef(stream)
+  const phase = game.phase
+  const actor = currentActor(game)
+  const { round, turn, draw, scenes } = game
+  const end = deadline(phase)
+
+  useEffect(() => { camera.current = stream }, [stream])
+
+  const session = useRef<AbortController | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    session.current = controller
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    if (end === null) return
+    const update = () => setNow(performance.now())
+    const display = window.setInterval(update, 75)
+    const transition = phase.kind !== 'record' ? window.setTimeout(() => {
+      dispatch({ type: 'tick', now: performance.now(), wallTime: Date.now() })
+    }, Math.max(0, Math.ceil(end - performance.now()))) : undefined
+    return () => {
+      clearTimeout(transition)
+      clearInterval(display)
+    }
+  }, [end, phase.kind])
+
+  useEffect(() => {
+    if (phase.kind !== 'record' || !draw || end === null) return
+    const signal = session.current?.signal
+    if (!signal) return
+    let active = true
+    const recorder = recordScene(camera.current)
+    const transition = window.setTimeout(async () => {
+      const { video, lengthMs } = await recorder.finish()
+      if (!active || signal.aborted) return
+      dispatch({ type: 'recorded', round, turn, video, lengthMs, now: performance.now() })
+      if (video) {
+        const rating = await rateScene(scoring, { video, line: draw.line, emotion: draw.emotions[round] }, signal)
+        if (!signal.aborted) dispatch({ type: 'rated', round, actorId: actor.id, rating })
+      }
+    }, Math.max(0, Math.ceil(end - performance.now())))
+    return () => {
+      active = false
+      clearTimeout(transition)
+      recorder.cancel()
+    }
+  }, [actor.id, draw, end, phase.kind, round, scoring, turn])
+
+  useEffect(() => {
+    if (phase.kind === 'scoring') dispatch({ type: 'tick', now: performance.now(), wallTime: Date.now() })
+  }, [phase.kind, scenes])
+
+  useEffect(() => {
+    const record = pendingRecord(game)
+    if (!record) return
+    let active = true
+    void save(record).then(
+      () => { if (active) dispatch({ type: 'saved', ok: true }) },
+      () => { if (active) dispatch({ type: 'saved', ok: false }) },
+    )
+    return () => { active = false }
+  }, [game, save])
+
+  const remaining = end === null ? 0 : Math.max(0, end - Math.max(now, 'since' in phase ? phase.since : now))
+  return { game, dispatch, remaining, seconds: Math.max(1, Math.ceil(remaining / 1000)) }
+}
