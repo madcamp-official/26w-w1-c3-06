@@ -192,26 +192,28 @@ upsert_container() {
   local svc="$2"
   local img_id="$3"
   local wdir="$4"
+  local env_fp="${5:-}"
   local tmp="${STATE}/containers.tsv.tmp.$$"
-  local existing_cid="" existing_img="" existing_wd=""
-  local cid p s i w
+  local existing_cid="" existing_img="" existing_wd="" existing_fp=""
+  local cid p s i w f
 
-  while IFS=$'\t' read -r cid p s i w; do
+  while IFS=$'\t' read -r cid p s i w f; do
     [ -n "${cid}" ] || continue
     if [ "${p}" = "${proj}" ] && [ "${s}" = "${svc}" ]; then
       existing_cid="${cid}"
       existing_img="${i}"
       existing_wd="${w}"
+      existing_fp="${f}"
     fi
   done < "${STATE}/containers.tsv"
 
-  if [ -n "${existing_cid}" ] && [ "${existing_img}" = "${img_id}" ] && [ "${existing_wd}" = "${wdir}" ]; then
+  if [ -n "${existing_cid}" ] && [ "${existing_img}" = "${img_id}" ] && [ "${existing_wd}" = "${wdir}" ] && [ "${existing_fp}" = "${env_fp}" ]; then
     return 0
   fi
 
   local new_cid="cid_$(next_seq)"
   awk -F'\t' -v p="${proj}" -v s="${svc}" '!($2 == p && $3 == s) { print }' "${STATE}/containers.tsv" > "${tmp}"
-  printf '%s\t%s\t%s\t%s\t%s\n' "${new_cid}" "${proj}" "${svc}" "${img_id}" "${wdir}" >> "${tmp}"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "${new_cid}" "${proj}" "${svc}" "${img_id}" "${wdir}" "${env_fp}" >> "${tmp}"
   mv "${tmp}" "${STATE}/containers.tsv"
 }
 
@@ -252,7 +254,7 @@ case "${cmd}" in
         *) shift ;;
       esac
     done
-    while IFS=$'\t' read -r cid p s i w; do
+    while IFS=$'\t' read -r cid p s i w _f; do
       [ -n "${cid}" ] || continue
       if [ -n "${filter_proj}" ] && [ "${p}" != "${filter_proj}" ]; then
         continue
@@ -276,7 +278,7 @@ case "${cmd}" in
         *) target="$1"; shift ;;
       esac
     done
-    while IFS=$'\t' read -r cid p s i w; do
+    while IFS=$'\t' read -r cid p s i w _f; do
       [ -n "${cid}" ] || continue
       if [ "${cid}" = "${target}" ]; then
         printf '%s\n' "${i}"
@@ -372,9 +374,13 @@ case "${cmd}" in
           echo "invalid compose file" >&2
           exit 1
         fi
-        # Emit secret values to stdout so tests verify auto-deploy discards config output.
         pw="$(read_env "${env_file}" "POSTGRES_PASSWORD")"
         sec="$(read_env "${env_file}" "MEDIA_URL_SECRET")"
+        if [ -z "${pw}" ] || [ -z "${sec}" ] || grep -Fq "INVALID_ENV_VALUE" "${env_file}" 2>/dev/null; then
+          echo "invalid env configuration" >&2
+          exit 1
+        fi
+        # Emit secret values to stdout so tests verify auto-deploy discards config output.
         printf 'POSTGRES_PASSWORD=%s\nMEDIA_URL_SECRET=%s\n' "${pw}" "${sec}"
         exit 0
         ;;
@@ -410,16 +416,23 @@ case "${cmd}" in
         fi
         web_id="$(lookup_image_id "${proj}-web:${use_web_tag}")" || { echo "missing web image ${proj}-web:${use_web_tag}" >&2; exit 1; }
         api_id="$(lookup_image_id "${proj}-api:${use_api_tag}")" || { echo "missing api image ${proj}-api:${use_api_tag}" >&2; exit 1; }
-        upsert_container "${proj}" "web" "${web_id}" "${compose_dir}"
-        upsert_container "${proj}" "api" "${api_id}" "${compose_dir}"
+        web_port_val="$(read_env "${env_file}" "WEB_PORT")"
+        status_dir_val="$(read_env "${env_file}" "DEPLOY_STATUS_DIR")"
+        limit_val="$(read_env "${env_file}" "DAILY_SCORING_LIMIT")"
+        mock_lb_val="$(read_env "${env_file}" "PUBLIC_LEADERBOARD_INCLUDE_MOCK")"
+        pw_val="$(read_env "${env_file}" "POSTGRES_PASSWORD")"
+        sec_val="$(read_env "${env_file}" "MEDIA_URL_SECRET")"
+        upsert_container "${proj}" "web" "${web_id}" "${compose_dir}" "port=${web_port_val}|sdir=${status_dir_val}"
+        upsert_container "${proj}" "api" "${api_id}" "${compose_dir}" "limit=${limit_val}|lb=${mock_lb_val}|pw=${pw_val}|sec=${sec_val}"
         printf '%s\n' "${use_web_tag}" > "${STATE}/live_web_tag.${proj}"
         printf '%s\n' "${use_api_tag}" > "${STATE}/live_api_tag.${proj}"
+        printf '%s\n' "${limit_val}" > "${STATE}/live_api_limit.${proj}"
         exit 0
         ;;
       ps)
         if [ "${1:-}" = "-q" ]; then
           svc="${2:-}"
-          while IFS=$'\t' read -r cid p s i w; do
+          while IFS=$'\t' read -r cid p s i w _f; do
             [ -n "${cid}" ] || continue
             if [ "${p}" = "${proj}" ] && [ "${s}" = "${svc}" ]; then
               printf '%s\n' "${cid}"
@@ -466,8 +479,13 @@ done
 proj="${MOCK_ACTIVE_PROJECT:-actor-challenge-test}"
 live_web=""
 [ -f "${STATE}/live_web_tag.${proj}" ] && live_web="$(cat "${STATE}/live_web_tag.${proj}")"
+live_limit=""
+[ -f "${STATE}/live_api_limit.${proj}" ] && live_limit="$(cat "${STATE}/live_api_limit.${proj}")"
 
 if [ -f "${STATE}/fail_health_tag" ] && [ "$(cat "${STATE}/fail_health_tag")" = "${live_web}" ]; then
+  exit 22
+fi
+if [ "${live_limit}" = "broken_runtime" ]; then
   exit 22
 fi
 
@@ -506,7 +524,7 @@ setup_fixture() {
   printf ':80 { file_server }\n' > "${base}/work/deploy/Caddyfile"
   printf '# docs v1\n' > "${base}/work/docs/deployment.md"
   printf '' > "${base}/work/deploy/status/.gitkeep"
-  printf '/deploy/status/*\n!/deploy/status/.gitkeep\n.env\n' > "${base}/work/.gitignore"
+  printf '/deploy/status/*\n!/deploy/status/.gitkeep\n.env\n.env.*\n!.env.example\n' > "${base}/work/.gitignore"
   cp "${BACKUP_SCRIPT}" "${base}/work/deploy/backup.sh"
   chmod +x "${base}/work/deploy/backup.sh"
 
@@ -998,5 +1016,111 @@ if MOCK_DOCKER_STATE="${TEST_ROOT}/case_cleanup/docker-state" \
   fail "expected Docker project working_dir collision to abort"
 fi
 pass "scoped cleanup and production isolation guards"
+
+# ---------------------------------------------------------------------------
+# 15. --apply-env success: restarts only changed service, no git/build/backup
+# ---------------------------------------------------------------------------
+setup_fixture "case_apply_env"
+v2_ae="$(push_remote_commit "${TEST_ROOT}/case_apply_env" "v2 baseline" '
+  echo "web v2" >> frontend/src/App.tsx
+  echo "api v2" >> backend/src/server.ts
+')"
+run_deploy "${TEST_ROOT}/case_apply_env" >/dev/null
+# Push a v3 commit remotely to prove --apply-env does NOT advance commit or pull.
+v3_unpulled="$(push_remote_commit "${TEST_ROOT}/case_apply_env" "v3 remote unpulled" '
+  echo "web v3" >> frontend/src/App.tsx
+')"
+
+prev_web_cid="$(awk -F'\t' '$3 == "web" { print $1 }' "${TEST_ROOT}/case_apply_env/docker-state/containers.tsv")"
+prev_api_cid="$(awk -F'\t' '$3 == "api" { print $1 }' "${TEST_ROOT}/case_apply_env/docker-state/containers.tsv")"
+
+# Edit ONLY api-facing env setting in deploy/.env.
+awk '{ if ($0 ~ /^DAILY_SCORING_LIMIT=/) print "DAILY_SCORING_LIMIT=777"; else print }' \
+  "${TEST_ROOT}/case_apply_env/work/deploy/.env" > "${TEST_ROOT}/case_apply_env/work/deploy/.env.tmp"
+printf 'HUMAN_CUSTOM_OPTION=keep_this_value\n' >> "${TEST_ROOT}/case_apply_env/work/deploy/.env.tmp"
+chmod 600 "${TEST_ROOT}/case_apply_env/work/deploy/.env.tmp"
+mv "${TEST_ROOT}/case_apply_env/work/deploy/.env.tmp" "${TEST_ROOT}/case_apply_env/work/deploy/.env"
+
+: > "${TEST_ROOT}/case_apply_env/docker-state/commands.log"
+run_deploy "${TEST_ROOT}/case_apply_env" --apply-env >/dev/null
+
+assert_eq "${v2_ae}" "$(git -C "${TEST_ROOT}/case_apply_env/work" rev-parse HEAD)" "--apply-env keeps current commit"
+assert_file_not_matches "${TEST_ROOT}/case_apply_env/docker-state/commands.log" '^build ' "--apply-env must not build images"
+assert_file_not_contains "${TEST_ROOT}/case_apply_env/docker-state/commands.log" "exec_backup" "--apply-env must not run backup"
+assert_file_contains "${TEST_ROOT}/case_apply_env/docker-state/commands.log" "up actor-challenge-test" "--apply-env runs compose up"
+new_web_cid="$(awk -F'\t' '$3 == "web" { print $1 }' "${TEST_ROOT}/case_apply_env/docker-state/containers.tsv")"
+new_api_cid="$(awk -F'\t' '$3 == "api" { print $1 }' "${TEST_ROOT}/case_apply_env/docker-state/containers.tsv")"
+assert_eq "${prev_web_cid}" "${new_web_cid}" "--apply-env leaves unchanged web container untouched"
+[ "${new_api_cid}" != "${prev_api_cid}" ] || fail "--apply-env should restart api when api env changed"
+assert_eq "777" "$(cat "${TEST_ROOT}/case_apply_env/docker-state/live_api_limit.actor-challenge-test")" "api received updated env value"
+assert_eq "600" "$(file_mode "${TEST_ROOT}/case_apply_env/work/deploy/.env")" ".env keeps 600 mode after --apply-env"
+assert_eq "600" "$(file_mode "${TEST_ROOT}/case_apply_env/state/last-good.env")" "last-good.env keeps 600 mode"
+pass "--apply-env restarts only affected service with current commit and images"
+
+# ---------------------------------------------------------------------------
+# 16. --apply-env failure rollback (runtime health & config error) preserves user edits (mode 600)
+# ---------------------------------------------------------------------------
+good_env_snap="${TEST_ROOT}/case_apply_env/good.env"
+cp "${TEST_ROOT}/case_apply_env/work/deploy/.env" "${good_env_snap}"
+
+# Case 16a: runtime health failure during --apply-env.
+awk '{ if ($0 ~ /^DAILY_SCORING_LIMIT=/) print "DAILY_SCORING_LIMIT=broken_runtime"; else print }' \
+  "${TEST_ROOT}/case_apply_env/work/deploy/.env" > "${TEST_ROOT}/case_apply_env/work/deploy/.env.tmp"
+printf 'USER_BROKEN_EDIT_MARKER=runtime_case\n' >> "${TEST_ROOT}/case_apply_env/work/deploy/.env.tmp"
+chmod 600 "${TEST_ROOT}/case_apply_env/work/deploy/.env.tmp"
+mv "${TEST_ROOT}/case_apply_env/work/deploy/.env.tmp" "${TEST_ROOT}/case_apply_env/work/deploy/.env"
+
+if run_deploy "${TEST_ROOT}/case_apply_env" --apply-env >/dev/null 2>"${TEST_ROOT}/case_apply_env/apply_err.log"; then
+  fail "expected --apply-env with broken runtime env to fail"
+fi
+
+cmp -s "${good_env_snap}" "${TEST_ROOT}/case_apply_env/work/deploy/.env" || fail "--apply-env did not restore last known-good .env on health failure"
+assert_eq "600" "$(file_mode "${TEST_ROOT}/case_apply_env/work/deploy/.env")" "restored .env keeps 600 mode"
+assert_eq "777" "$(cat "${TEST_ROOT}/case_apply_env/docker-state/live_api_limit.actor-challenge-test")" "api rolled back to known-good env value"
+preserved_runtime="$(find "${TEST_ROOT}/case_apply_env/work/deploy" -maxdepth 1 -name '.env.failed.*' | head -n 1)"
+[ -n "${preserved_runtime}" ] || fail "user's edited .env was not preserved on --apply-env failure"
+assert_eq "600" "$(file_mode "${preserved_runtime}")" "preserved failed .env has mode 600"
+assert_file_contains "${preserved_runtime}" "USER_BROKEN_EDIT_MARKER=runtime_case" "preserved failed .env retains user's exact edits"
+assert_file_contains "${preserved_runtime}" "DAILY_SCORING_LIMIT=broken_runtime" "preserved failed .env retains failed value"
+assert_eq "" "$(git -C "${TEST_ROOT}/case_apply_env/work" status --porcelain)" "preserved .env.failed.* is gitignored and leaves repo clean"
+
+# Case 16b: invalid compose config / env error during --apply-env (must not overwrite previous failed copy).
+printf 'INVALID_ENV_VALUE=1\nUSER_BROKEN_EDIT_MARKER=config_case\n' >> "${TEST_ROOT}/case_apply_env/work/deploy/.env"
+if run_deploy "${TEST_ROOT}/case_apply_env" --apply-env >/dev/null 2>&1; then
+  fail "expected --apply-env with invalid env config to fail"
+fi
+cmp -s "${good_env_snap}" "${TEST_ROOT}/case_apply_env/work/deploy/.env" || fail "--apply-env did not restore last known-good .env on config failure"
+preserved_count="$(find "${TEST_ROOT}/case_apply_env/work/deploy" -maxdepth 1 -name '.env.failed.*' | wc -l | tr -d '[:space:]')"
+assert_eq "2" "${preserved_count}" "second failed --apply-env preserves a distinct mode-600 file"
+pass "--apply-env rolls back on failure and preserves user edits in mode-600 file"
+
+# ---------------------------------------------------------------------------
+# 17. Normal auto-deploy preserves human-edited .env values across tag updates
+# ---------------------------------------------------------------------------
+run_deploy "${TEST_ROOT}/case_apply_env" >/dev/null
+assert_eq "${v3_unpulled}" "$(git -C "${TEST_ROOT}/case_apply_env/work" rev-parse HEAD)" "normal deploy advanced to v3"
+assert_file_contains "${TEST_ROOT}/case_apply_env/work/deploy/.env" "DAILY_SCORING_LIMIT=777" "normal deploy preserved human-edited DAILY_SCORING_LIMIT"
+assert_file_contains "${TEST_ROOT}/case_apply_env/work/deploy/.env" "HUMAN_CUSTOM_OPTION=keep_this_value" "normal deploy preserved custom human env var"
+assert_file_contains "${TEST_ROOT}/case_apply_env/state/last-good.env" "HUMAN_CUSTOM_OPTION=keep_this_value" "last-good.env updated with human env var and new tags"
+assert_eq "600" "$(file_mode "${TEST_ROOT}/case_apply_env/work/deploy/.env")" ".env keeps 600 mode after normal deploy"
+pass "normal auto-deploy preserves human-edited values in deploy/.env"
+
+# ---------------------------------------------------------------------------
+# 18. --apply-env shares the same flock lock as normal auto-deploy
+# ---------------------------------------------------------------------------
+push_remote_commit "${TEST_ROOT}/case_apply_env" "v4 slow build for lock test" '
+  echo "web v4" >> frontend/src/App.tsx
+' >/dev/null
+printf '2\n' > "${TEST_ROOT}/case_apply_env/docker-state/build_sleep"
+run_deploy "${TEST_ROOT}/case_apply_env" >/dev/null &
+lock_pid=$!
+sleep 0.5
+if run_deploy "${TEST_ROOT}/case_apply_env" --apply-env >/dev/null 2>&1; then
+  wait "${lock_pid}" || true
+  fail "expected --apply-env to fail while normal deploy holds the shared lock"
+fi
+wait "${lock_pid}"
+rm -f "${TEST_ROOT}/case_apply_env/docker-state/build_sleep"
+pass "--apply-env respects shared flock lock with normal auto-deploy"
 
 printf '\nAll %d test groups passed.\n' "${PASS_COUNT}"
