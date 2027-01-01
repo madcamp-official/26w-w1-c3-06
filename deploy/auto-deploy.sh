@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Parse the entire script before execution so self-updating via git merge stays safe.
+{
 set -euo pipefail
 umask 077
 
@@ -868,7 +870,7 @@ log_info "starting deployment for ${TARGET_COMMIT} (web=${TARGET_WEB_TAG}, api=$
 write_public_status "building" "${DISPLAY_DEPLOYED_COMMIT}" "${TARGET_COMMIT}" "${LAST_DEPLOYED_AT}"
 
 # Validate and build inside an isolated temporary git worktree.
-if ! git -C "${REPO_DIR}" worktree add --detach "${WORKTREE_DIR}" "${TARGET_COMMIT}" >/dev/null; then
+if ! git -C "${REPO_DIR}" worktree add --detach --quiet "${WORKTREE_DIR}" "${TARGET_COMMIT}" >/dev/null; then
   log_err "failed to create temporary git worktree for ${TARGET_COMMIT}."
   record_commit_failure "${TARGET_COMMIT}"
   write_public_status "failed" "${DISPLAY_DEPLOYED_COMMIT}" "${TARGET_COMMIT}" "${LAST_DEPLOYED_AT}"
@@ -1073,3 +1075,4 @@ else
   log_err "automatic rollback failed; keeping transaction journal for recovery."
   exit 1
 fi
+}
