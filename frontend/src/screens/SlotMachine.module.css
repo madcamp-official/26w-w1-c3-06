@@ -7,7 +7,6 @@
 .glow { left: calc(990 * var(--u)); }
 .lever { left: calc(1040 * var(--u)); }
 .pull { left: calc(1036 * var(--u)); width: calc(204 * var(--u)); }
-.arrow { position: absolute; left: calc(1160 * var(--u)); top: calc(184 * var(--u)); width: calc(36 * var(--u)); height: calc(124 * var(--u)); pointer-events: none; }
 .handle { position: absolute; left: calc(1030 * var(--u)); top: calc(160 * var(--u)); width: calc(120 * var(--u)); height: calc(400 * var(--u)); padding: 0; border: 0; border-radius: calc(24 * var(--u)); background: none; }
 .handle:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; box-shadow: none; }
 
@@ -36,9 +35,9 @@
 .panel b { font-size: calc(66 * var(--u)); font-weight: 900; }
 
 @media (width < 1280px), (height < 832px) {
-  /* Crop to the machine, its lever, and the arrow: 990 x 724 Figma pixels. */
-  .frame { position: relative; inset: auto; width: min(100%, (100dvh - 124px) * 990 / 724); aspect-ratio: 990 / 724; margin: 8px auto 0; container-type: inline-size; overflow: clip; overflow-clip-margin: 24px; }
-  .machine { --u: calc(100cqw / 990); left: calc(-215 * var(--u)); top: calc(-88 * var(--u)); }
+  /* Crop to the machine and its lever: 950 x 724 Figma pixels. */
+  .frame { position: relative; inset: auto; width: min(100%, (100dvh - 124px) * 950 / 724); aspect-ratio: 950 / 724; margin: 8px auto 0; container-type: inline-size; overflow: clip; overflow-clip-margin: 12px; }
+  .machine { --u: calc(100cqw / 950); left: calc(-215 * var(--u)); top: calc(-88 * var(--u)); }
   .handle { left: calc(1014 * var(--u)); width: calc(150 * var(--u)); }
   .panel { font-size: max(32 * var(--u), 14px); }
   .cell strong { font-size: max(30 * var(--u), 12px); }

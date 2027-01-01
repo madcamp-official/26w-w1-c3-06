@@ -73,7 +73,6 @@ export function SlotMachine({ draw, spinning, seconds, lever, connected, pull }:
             : connected ? '레버를 눌러 주세요' : '카메라를 연결하고 있어요'}
         </p>
         <img className={`${styles.lever} ${styles[lever]}`} src={asset(`lever-${lever}`)} alt="" />
-        {waiting && connected && <img className={styles.arrow} src={asset('press-arrow')} alt="" />}
         {waiting && <button type="button" className={styles.handle} aria-label="레버를 눌러 대사와 감정 뽑기" disabled={!connected} onClick={pull} />}
       </div>
     </div>
