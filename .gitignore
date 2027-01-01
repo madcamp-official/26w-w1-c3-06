@@ -57,3 +57,7 @@ DerivedDataCache/
 
 # Frontend build
 /frontend/dist/
+
+# Backend build and local media
+/backend/dist/
+/backend/data/
