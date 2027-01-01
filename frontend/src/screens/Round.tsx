@@ -16,7 +16,7 @@ function Order({ actors, turn, phase }: {
       {actors.map((actor, index) => (
         <li key={actor.id} data-current={phase === 'intro' || index === turn} aria-current={index === turn ? 'step' : undefined}>
           <strong>{actor.name}</strong>
-          <span>{phase === 'intro' ? `${index + 1}번째` : index < turn ? '완료' : index > turn ? `${index + 1}번째` : phase === 'record' ? '연기 중' : '다음'}</span>
+          <span>{phase === 'intro' ? `${index + 1}번째` : index < turn ? '완료' : index === turn ? phase === 'record' ? '연기 중' : '다음' : phase === 'record' && index === turn + 1 ? '다음' : `${index + 1}번째`}</span>
         </li>
       ))}
     </ol>
@@ -24,9 +24,10 @@ function Order({ actors, turn, phase }: {
 }
 
 function RoundHeader({ line, emotions, round }: { line: string; emotions: readonly Emotion[]; round: number }) {
+  const lineSize = line.length > 19 ? 32 : line.length > 13 ? 40 : 52
   return (
     <header className={styles.header}>
-      <h1 style={{ fontSize: Math.min(52, 680 / Math.sqrt(line.length)) }}>{line}</h1>
+      <h1 style={{ fontSize: lineSize }}>{line}</h1>
       <ol aria-label="감정 진행">
         {emotions.map((emotion, index) => (
           <li key={emotion.id} aria-current={index === round ? 'step' : undefined} style={index === round

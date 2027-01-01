@@ -2,7 +2,7 @@
 .machine { position: absolute; left: 190px; top: 128px; width: 900px; height: 452px; padding: 24px; background: white; border-radius: 20px; }
 .dialogue, .reel { position: relative; overflow: hidden; display: grid; place-items: center; background: var(--lilac); border-radius: 12px; color: var(--lilac-deep); font-weight: 950; }
 .dialogue { height: 156px; padding: 10px 30px; text-align: center; font-size: 66px; line-height: 1.12; word-break: keep-all; }
-.chosen { color: var(--night); }
+.chosen { color: var(--night); text-wrap: balance; }
 .reels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 16px; }
 .reel { height: 232px; font-size: 72px; }
 .reel:has(.disc) { display: flex; padding: 18px 8px 8px; align-items: center; flex-direction: column; justify-content: start; }
@@ -22,6 +22,7 @@
 .pulled { transform: scaleY(-1); }
 .spin { position: absolute; top: 665px; left: 50%; transform: translateX(-50%); }
 .spin:active:not(:disabled) { transform: translate(-50%, 6px); }
+.spinning:disabled { background: #ffffff24; color: var(--on-stage-muted); box-shadow: none; }
 .countdown { position: absolute; top: 618px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 28px; white-space: nowrap; }
 .countdown img { height: 165px; width: 124px; }
 .countdown strong { font-size: 40px; font-weight: 950; }
