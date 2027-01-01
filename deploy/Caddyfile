@@ -40,6 +40,12 @@
 		reverse_proxy api:3000
 	}
 
+	handle /deploy-status.json {
+		root * /srv/deploy-status
+		header Cache-Control "no-cache, no-store, must-revalidate"
+		file_server
+	}
+
 	handle /assets/* {
 		root * /srv
 		encode zstd gzip
@@ -61,8 +67,14 @@
 		import security_headers
 
 		@api_error path /api /api/*
+		@deploy_status path /deploy-status.json
 		@payload_too_large expression `{err.status_code} == 413`
 		@service_unavailable expression `{err.status_code} in [502, 503, 504]`
+
+		handle @deploy_status {
+			header Cache-Control "no-cache, no-store, must-revalidate"
+			respond "{err.status_code} {err.status_text}" {err.status_code}
+		}
 
 		handle @api_error {
 			header Content-Type "application/json; charset=utf-8"

@@ -61,3 +61,7 @@ DerivedDataCache/
 # Backend build and local media
 /backend/dist/
 /backend/data/
+
+# Auto-deploy public status files
+/deploy/status/*
+!/deploy/status/.gitkeep
