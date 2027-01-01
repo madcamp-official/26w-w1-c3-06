@@ -208,6 +208,19 @@ sudo systemctl start actor-challenge-deploy.timer
 
 5. `degraded` 상태가 이어지면 타이머를 중지한 뒤 아래 "되돌리기 (롤백)"의 긴급 수동 절차로 복구한다.
 
+### 환경 변수(`deploy/.env`)만 변경해 반영하기
+
+코드 커밋은 그대로 두고 VM의 `deploy/.env` 값만 수정했을 때는 `docker compose`를 직접 실행하지 말고 일반 계정으로 `--apply-env`를 사용한다.
+
+```bash
+./deploy/auto-deploy.sh --apply-env
+```
+
+- 자동 배포 타이머와 같은 `flock` 잠금을 공유하므로 동시 실행 충돌을 막는다. 타이머가 배포 중이면 오류 메시지를 출력하고 종료하므로, 배포가 끝난 뒤 다시 실행한다.
+- 원격 fetch, 커밋 변경, 이미지 빌드, DB 백업 없이 현재 커밋과 현재 이미지 그대로 `compose config -q` 검증 뒤 `up -d --no-build --wait`와 헬스체크(`/`, `/api/health`)를 실행한다. 환경 변수가 바뀐 서비스만 재시작된다.
+- 검증·실행·헬스체크 중 하나라도 실패하면 마지막으로 정상 동작한 `.env`(`STATE_DIR/last-good.env`)로 자동 되돌리고 컨테이너를 복구한다. 이때 사용자가 수정한 파일은 덮어써 잃지 않도록 `deploy/.env.failed.<UTC시각>`(권한 `600`, `.gitignore` 제외 대상)으로 별도 보존하고 경로를 출력한다.
+- 이후 일반 자동 배포가 `WEB_IMAGE_TAG`와 `API_IMAGE_TAG`를 갱신할 때도 `deploy/.env`의 다른 값은 그대로 유지된다.
+
 ## 운영용과 시험용 분리 실행
 
 같은 VM에서 운영 환경과 시험 환경을 동시에 실행하려면 `COMPOSE_PROJECT_NAME`, `WEB_PORT`, `DEPLOY_STATUS_DIR`이 다른 별도 환경 변수 파일과 별도 체크아웃을 사용한다. `deploy/compose.yaml`은 고정 컨테이너명과 고정 볼륨명을 두지 않으므로 프로젝트 이름만 바꾸면 컨테이너, 네트워크, 볼륨이 분리된다.
