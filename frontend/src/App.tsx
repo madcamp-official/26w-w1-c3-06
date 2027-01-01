@@ -46,6 +46,11 @@ function GameSession(props: GameSessionProps) {
     if (status === 'idle' && (pathname === cameraPath || pathname === drawPath)) void connect()
   }, [connect, pathname, status])
 
+  // The camera check is always the entry before the draw, so go back there to reconnect.
+  useEffect(() => {
+    if (status === 'blocked' && pathname === drawPath) navigate(-1)
+  }, [navigate, pathname, status])
+
   if (pathname === cameraPath) {
     return <Camera stream={stream} status={status} retry={() => { void connect() }}
       ready={() => navigate({ pathname: drawPath, search })} />
@@ -76,7 +81,7 @@ function Play({ session, again, home, stream, stop }: GameSessionProps & { strea
   if (phase.kind !== 'result') {
     return <>
       <p className="sr-only" role="status" aria-atomic="true">{gameAnnouncement(game)}</p>
-      {destination === drawPath ? <DrawScreen game={game} seconds={seconds} spin={() => {
+      {destination === drawPath ? <DrawScreen game={game} seconds={seconds} connected={stream !== null} spin={() => {
         dispatch({ type: 'draw', draw: drawGame(), now: performance.now() })
       }} /> : <RoundScreen game={game} stream={stream} seconds={seconds} remaining={remaining} />}
     </>

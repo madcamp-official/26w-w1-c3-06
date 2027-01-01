@@ -24,7 +24,7 @@ function Reel({ index, result, spinning }: { index: number; result?: Emotion; sp
   )
 }
 
-export function DrawScreen({ game, seconds, spin }: { game: Game; seconds: number; spin: () => void }) {
+export function DrawScreen({ game, seconds, connected, spin }: { game: Game; seconds: number; connected: boolean; spin: () => void }) {
   const kind = game.phase.kind
   const spinning = kind === 'spin'
   const ready = kind === 'drawn'
@@ -60,7 +60,7 @@ export function DrawScreen({ game, seconds, spin }: { game: Game; seconds: numbe
           <NumberArt value={seconds} />
           <div><strong>준비하세요!</strong><p>{seconds}초 뒤 바로 게임이 시작됩니다</p></div>
         </div>
-      ) : <Button className={`${styles.spin} ${spinning ? styles.spinning : ''}`} disabled={spinning} onClick={spin}>{spinning ? '돌아가는 중' : '돌리기'}</Button>}
+      ) : <Button className={`${styles.spin} ${spinning ? styles.spinning : ''}`} disabled={spinning || !connected} onClick={spin}>{spinning ? '돌아가는 중' : '돌리기'}</Button>}
     </Stage>
   )
 }
