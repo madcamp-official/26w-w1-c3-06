@@ -19,16 +19,23 @@
 }
 .button:hover:not(:disabled) { filter: brightness(1.055); }
 .button:active:not(:disabled) { transform: translateY(6px); box-shadow: 0 0 0 var(--button-edge); }
-.button:disabled { --button-face: var(--input); --button-edge: #dfd4f8; --button-ink: #8d7eac; }
+.button:disabled { --button-face: var(--input); --button-edge: #dfd4f8; --button-ink: #73648e; }
 .violet { --button-face: var(--violet); --button-edge: #35108a; --button-ink: white; }
 .raised { --button-face: var(--raised); --button-edge: #2a0c70; --button-ink: white; }
 .light { --button-face: var(--lilac); --button-edge: var(--lilac-deep); }
 .large { font-size: 38.4px; min-height: 94px; padding: 20px 57.6px; border-radius: 14.4px; }
 .compact { font-size: 20px; min-height: 56px; }
 .normal { min-height: 64px; }
-.overlay { position: absolute; z-index: 5; inset: 0; background: var(--scrim); display: grid; place-items: center; }
+
 .panel {
   width: 560px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 40px);
+  border: 0;
+  overscroll-behavior: contain;
+  opacity: 0;
+  translate: 0 10px;
+  transition: opacity 150ms, translate 150ms, display 150ms allow-discrete, overlay 150ms allow-discrete;
   padding: 28px 36px 34px;
   color: var(--night);
   background: white;
@@ -40,3 +47,25 @@
 
 .narrow { width: 404px; padding-inline: 34px; }
 .narrow h2 { font-size: 25px; }
+.panel[open] { opacity: 1; translate: 0; }
+.panel::backdrop {
+  background: var(--scrim);
+  opacity: 0;
+  transition: opacity 150ms, display 150ms allow-discrete, overlay 150ms allow-discrete;
+}
+.panel[open]::backdrop { opacity: 1; }
+@starting-style {
+  .panel[open] { opacity: 0; translate: 0 10px; }
+  .panel[open]::backdrop { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel, .panel::backdrop { transition: none; }
+}
+@media (max-width: 600px), (max-height: 510px) {
+  .panel { padding: 20px 18px 26px; }
+  .panel h2 { font-size: 22px; margin-bottom: 18px; word-break: keep-all; }
+}
+@media (max-width: 600px) {
+  .button { min-height: 48px; font-size: 18px; padding: 10px 16px; }
+  .large { font-size: 32px; padding: 14px 38px; }
+}

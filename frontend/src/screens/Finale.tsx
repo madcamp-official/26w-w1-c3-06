@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { GameRecord } from '../game/machine'
 import { actorResults, rank, sceneScore } from '../game/results'
 import { Button } from '../ui/Controls'
@@ -10,12 +11,12 @@ export function Winner({ record, next }: { record: GameRecord; next: () => void 
   const [winner, ...others] = standings
   const name = winner.item.actor.name
   return (
-    <Stage screen="winner">
+    <Stage title="종합 1위" screen="winner">
       <h1 className={styles.winnerTitle}><img src={stageAsset('winner')} alt="배우가 될 상이로다!" /></h1>
-      <div className={styles.winnerVideo}><SceneVideo scene={winner.item.best} play /></div>
+      <div className={styles.winnerVideo}><SceneVideo label={`${name}의 우승 영상`} scene={winner.item.best} play /></div>
       <section className={styles.standings}>
         <h2>종합 1위</h2>
-        <div className={styles.winnerScore}><strong style={{ fontSize: name.length <= 3 ? 104 : name.length <= 6 ? 72 : 46 }}>{name}</strong><strong>{winner.item.total}점</strong></div>
+        <div className={styles.winnerScore}><strong style={{ '--name-size': name.length <= 3 ? '104px' : name.length <= 6 ? '72px' : '40px' } as CSSProperties}>{name}</strong><strong>{winner.item.total}점</strong></div>
         <ol>
           {others.map(({ item, place }) => <li key={item.actor.id}><b>{place}위&nbsp; {item.actor.name}</b><span>{item.total}점</span></li>)}
         </ol>
@@ -29,14 +30,14 @@ export function Best({ record, again, home }: { record: GameRecord; again: () =>
   const { item } = rank(record.scenes, sceneScore)[0]
   const name = record.actors.find(candidate => candidate.id === item.actorId)?.name ?? ''
   return (
-    <Stage screen="best" color={item.emotion.color}>
+    <Stage title="최고의 연기" screen="best" color={item.emotion.color}>
       <figure className={styles.bestVideo}>
-        <div><SceneVideo scene={item} play muted={false} mirror={false} /></div>
+        <div><SceneVideo label={`${name}의 ${item.emotion.name} 연기`} scene={item} play muted={false} mirror={false} /></div>
         <figcaption><strong>{record.line}</strong><span>다시 재생 중</span></figcaption>
       </figure>
       <section className={styles.bestInfo}>
         <h1>최고의 연기</h1>
-        <strong className={styles.bestName} style={{ fontSize: name.length <= 3 ? 130 : name.length <= 6 ? 96 : 54 }}>{name}</strong>
+        <strong className={styles.bestName} style={{ '--name-size': name.length <= 3 ? '130px' : name.length <= 6 ? '96px' : '54px' } as CSSProperties}>{name}</strong>
         <strong className={styles.bestScore}>{sceneScore(item)}점</strong>
         <p>{item.round + 1}라운드 {item.emotion.name}</p>
         <div className={styles.bestActions}>

@@ -1,14 +1,50 @@
-.home, .faces { position: absolute; inset: 0; }
-.lights { position: absolute; inset: 0; width: 1280px; height: 832px; animation: sweep 8s ease-in-out infinite alternate; }
+.home { position: absolute; inset: 0; }
+.faces {
+  --crowd-height: min(65vw, 100vh);
+  position: fixed;
+  inset: auto 0 0;
+  height: var(--crowd-height);
+  pointer-events: none;
+}
+.lights { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: sweep 8s ease-in-out infinite alternate; }
 @keyframes sweep { from { transform: translateX(-18px) scale(1.06); } to { transform: translateX(18px) scale(1.06); } }
 .face {
+  --drop: calc(100vh - (1 - var(--top)) * var(--crowd-height) + 100%);
+  --fall: cubic-bezier(.333, 0, .667, .333);
+  --rise: cubic-bezier(.333, .667, .667, 1);
   position: absolute;
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
-  animation: entrance 660ms cubic-bezier(.25,.64,.37,1.15) var(--delay) both, bounce 2.9s ease-in-out calc(var(--delay) + 680ms) infinite;
+  transform-origin: center bottom;
+  animation: drop var(--duration) var(--fall) var(--delay) backwards,
+    settle var(--duration) ease-out var(--delay) backwards;
 }
-@keyframes entrance { from { transform: translateY(-650px); } to { transform: translateY(0); } }
-@keyframes bounce { 0%, 75%, 100% { translate: 0 0; } 84% { translate: 0 -12px; } }
+.face img { animation: roll var(--duration) ease-out var(--delay) backwards; }
+
+/* Shorter arcs after each impact keep the downward acceleration consistent. */
+@keyframes drop {
+  from { translate: 0 calc(-1 * var(--drop)); }
+  48%, 82%, 95% { translate: 0 0; animation-timing-function: var(--rise); }
+  65% { translate: 0 calc(-.125 * var(--drop)); }
+  88.5% { translate: 0 calc(-.018 * var(--drop)); }
+  97.5% { translate: 0 calc(-.0027 * var(--drop)); }
+  to { translate: 0 0; }
+}
+@keyframes settle {
+  from { transform: translateX(var(--drift)); }
+  to { transform: translateX(0); }
+  45%, 54%, 79%, 86% { scale: 1; }
+  48% { scale: 1.055 .945; }
+  82% { scale: 1.02 .98; }
+}
+@keyframes roll {
+  from { rotate: var(--spin); }
+  to { rotate: 0deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .face, .face img { animation: none; }
+}
 .title { position: absolute; left: 195.33px; top: 58px; }
 .title img { width: 889.34px; height: 394.32px; }
 .actions { position: absolute; top: 524px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 16px; }
@@ -17,16 +53,43 @@
 .terms dt { color: var(--violet); font-weight: 850; font-size: 20px; }
 .terms dd { font-size: 18px; line-height: 1.42; margin: 0; }
 .agreement { min-height: 56px; display: flex; align-items: center; gap: 14px; background: var(--input); border-radius: 12px; padding: 10px 14px; font-size: 20px; font-weight: 850; }
-.agreement input { appearance: none; flex: 0 0 29px; height: 29px; margin: 0; border: 2px solid var(--lilac-deep); border-radius: 6px; background: white; cursor: pointer; }
+.agreement input { appearance: none; flex: 0 0 29px; height: 29px; margin: 0; border: 2px solid var(--muted); border-radius: 6px; background: white; cursor: pointer; }
 .agreement input:checked { background: var(--violet); border-color: var(--violet); }
 .agreement input:checked::after { content: '✓'; display: grid; place-items: center; color: white; line-height: 25px; }
 .dialogActions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
 .form { display: grid; gap: 28px; }
+.form .dialogActions { margin-top: 0; }
 .count, .count > div { display: flex; align-items: center; }
 .count { justify-content: space-between; font-size: 20px; }
 .count > div { gap: 24px; font-size: 24px; }
 .count button { width: 50px; min-height: 46px; padding: 0; font-size: 27px; }
-.names { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .names label { display: grid; gap: 6px; font-size: 16px; font-weight: 750; }
-.names input { width: 100%; min-width: 0; padding: 10px 14px; min-height: 54px; border: 2px solid transparent; background: var(--input); border-radius: 10px; color: var(--night); font-size: 19px; font-weight: 750; }
-.names input:focus { border-color: var(--violet); outline: none; }
+.names input { width: 100%; min-width: 0; padding: 10px 14px; min-height: 54px; border: 2px solid #8976b3; background: var(--input); border-radius: 10px; color: var(--night); font-size: 19px; font-weight: 750; }
+.names input:focus { border-color: var(--violet); background: white; }
+@media (forced-colors: none) {
+  .names input:focus { outline: none; box-shadow: inset 0 0 0 1px var(--violet); }
+}
+@media (max-width: 600px), (max-height: 510px) {
+  .terms { grid-template-columns: auto 1fr; gap: 10px; }
+  .terms dt, .terms dd, .agreement { font-size: 16px; }
+  .agreement { gap: 8px; word-break: keep-all; }
+  .form { gap: 18px; }
+  .count > div { gap: 10px; font-size: 19px; }
+  .names { gap: 12px; }
+  .names input { font-size: 16px; padding: 8px; min-height: 44px; }
+}
+@media (forced-colors: active) {
+  .agreement input { appearance: auto; }
+}
+@media (width < 1280px), (height < 832px) {
+  .home { display: grid; justify-items: center; align-content: center; gap: clamp(16px, 5vh, 40px); padding: 12px 0 8vh; min-height: min-content; overflow: hidden; }
+  .title, .actions { position: relative; inset: auto; transform: none; }
+  .title img { width: min(88vw, 889px); height: auto; }
+  .actions { gap: 20px; }
+  .title { min-width: 0; }
+}
+@media (max-height: 680px) and (min-width: 520px) {
+  .title img { width: min(86vw, 112vh, 740px); }
+  .actions { grid-auto-flow: column; align-items: center; }
+}

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { emotionIcon, type Emotion } from '../game/emotions'
 import { currentActor, duration, orderForRound, roundScenes, type Actor, type Game } from '../game/machine'
 import { rank, sceneScore } from '../game/results'
@@ -24,48 +24,12 @@ function Order({ actors, turn, phase }: {
 }
 
 function RoundHeader({ line, emotions, round }: { line: string; emotions: readonly Emotion[]; round: number }) {
-  const slot = useRef<HTMLDivElement>(null)
-  const title = useRef<HTMLHeadingElement>(null)
-
-  useLayoutEffect(() => {
-    const available = slot.current
-    const heading = title.current
-    if (!available || !heading) return
-
-    const text = document.createRange()
-    text.selectNodeContents(heading)
-
-    const fit = () => {
-      const slotBounds = available.getBoundingClientRect()
-      let min = 1
-      let max = 52
-      while (min < max) {
-        const size = Math.ceil((min + max) / 2)
-        heading.style.fontSize = `${size}px`
-        const textBounds = text.getBoundingClientRect()
-        if (textBounds.right <= slotBounds.right && textBounds.top >= slotBounds.top && textBounds.bottom <= slotBounds.bottom) {
-          min = size
-        } else {
-          max = size - 1
-        }
-      }
-      heading.style.fontSize = `${min}px`
-    }
-
-    fit()
-    const resize = new ResizeObserver(fit)
-    resize.observe(available)
-    document.fonts.addEventListener('loadingdone', fit)
-    return () => {
-      resize.disconnect()
-      document.fonts.removeEventListener('loadingdone', fit)
-    }
-  }, [line])
-
+  // The desktop slot fits one large line or two smaller lines of Korean text.
+  const lineSize = line.length <= 8 ? 52 : line.length <= 10 ? 42 : line.length <= 20 ? 33 : 29
   return (
     <header className={styles.header}>
-      <div className={styles.dialogueSlot} ref={slot}>
-        <h1 ref={title}>{line}</h1>
+      <div className={styles.dialogueSlot}>
+        <h1 style={{ '--line-size': `${lineSize}px` } as CSSProperties}>{line}</h1>
       </div>
       <ol aria-label="감정 진행">
         {emotions.map((emotion, index) => (
@@ -96,7 +60,7 @@ export function RoundScreen({ game, stream, seconds, remaining }: {
   const header = <RoundHeader line={draw.line} emotions={draw.emotions} round={round} />
   if (phase.kind === 'intro') {
     return (
-      <Stage color={emotion.color} screen={`round-intro-${round + 1}`}>
+      <Stage title={`${round + 1}라운드 안내`} color={emotion.color} screen={`round-intro-${round + 1}`}>
         <p className={styles.roundLabel}>{round + 1}라운드</p>
         <h1 className={styles.emotionName} style={{ '--emotion-font': emotion.name.length > 5 ? '92px' : '150px' } as CSSProperties}>{emotion.name}</h1>
         <p className={styles.introLine}>{draw.line}</p>
@@ -109,7 +73,7 @@ export function RoundScreen({ game, stream, seconds, remaining }: {
   if (phase.kind === 'record' || phase.kind === 'next') {
     const recording = phase.kind === 'record'
     return (
-      <Stage screen={recording ? `record-${round + 1}` : 'next-actor'}>
+      <Stage title={`${round + 1}라운드 연기`} screen={recording ? `record-${round + 1}` : 'next-actor'}>
         {header}
         <div className={styles.take} style={{ background: recording ? emotion.color : undefined }}>
           <div className={`${styles.camera} ${!recording ? styles.nextCamera : ''}`}>
@@ -136,7 +100,7 @@ export function RoundScreen({ game, stream, seconds, remaining }: {
   const reviewing = phase.kind === 'review'
   const ranks = reviewing ? rank(scenes, sceneScore) : []
   return (
-    <Stage screen={reviewing ? 'review' : 'scoring'}>
+    <Stage title={`${round + 1}라운드 ${reviewing ? '결과' : '채점 중'}`} screen={reviewing ? 'review' : 'scoring'}>
       {header}
       {reviewing ? (
         <div className={styles.reviewTitle}>
@@ -152,7 +116,7 @@ export function RoundScreen({ game, stream, seconds, remaining }: {
           return (
             <article key={player.id} className={styles.reviewCard} data-light={light}
               style={place ? { '--place': place } as CSSProperties : undefined}>
-              <div className={styles.reviewVideo}><SceneVideo scene={scene} play={reviewing} /></div>
+              <div className={styles.reviewVideo}><SceneVideo label={`${player.name}의 ${emotion.name} 연기`} scene={scene} play={reviewing} /></div>
               <div className={styles.reviewMeta}>
                 <strong>{player.name}</strong>
                 <span>{reviewing ? `${place}위` : scene?.rating ? '완료' : '채점 중'}</span>

@@ -21,3 +21,25 @@
 .feedback h3 { font-size: 20px; line-height: 1.16; font-weight: 900; word-break: keep-all; overflow-wrap: anywhere; }
 .feedback strong { font-size: 28px; font-weight: 950; }
 .feedback p { padding-left: 40px; font-size: 18px; line-height: 1.4; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
+.clip:focus-within { outline: 3px solid var(--violet); outline-offset: 3px; }
+/* Scroll across the whole window height while the heading keeps its place on the canvas. */
+@media (width >= 1280px) and (height >= 832px) {
+  .scroll { inset-block: calc((832px - 100vh) / 2); padding-top: calc(40px + (100vh - 832px) / 2); }
+}
+@media (width < 1280px), (height < 832px) {
+  .scroll { padding: clamp(14px, 3vw, 32px) clamp(12px, 3vw, 32px) 32px; }
+  .scroll > h1 { font-size: 28px; }
+  .card { padding: 16px; margin-bottom: 16px; }
+  .card header { gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .avatar { width: 48px; height: 48px; flex-shrink: 0; }
+  .actor, .total { gap: 8px; }
+  .actor h2, .total strong, .feedback strong { font-size: 23px; }
+  .total span, .feedback p { font-size: 16px; }
+  .scenes { grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 22px; }
+  .scene { grid-template-columns: 42% 1fr; gap: 12px; }
+  .feedback p { padding: 0; }
+}
+@media (max-width: 490px) {
+  .scene { grid-template-columns: 1fr; }
+  .clip { height: auto; aspect-ratio: 16 / 10; }
+}

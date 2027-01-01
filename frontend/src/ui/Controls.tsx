@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import styles from './Controls.module.css'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -14,7 +14,15 @@ export function Button({ tone = 'white', size = 'normal', className, children, .
   )
 }
 
-export function Modal({ title, children, onClose, wide, compact }: {
+// Native dialogs get backdrop events on the dialog itself, including clicks on its padding.
+function onBackdrop(event: MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false
+  const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect()
+  return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom
+}
+
+export function Modal({ open, title, children, onClose, wide, compact }: {
+  open: boolean
   title: string
   children: ReactNode
   onClose: () => void
@@ -22,36 +30,32 @@ export function Modal({ title, children, onClose, wide, compact }: {
   compact?: boolean
 }) {
   const id = useId()
-  const panel = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const previous = document.activeElement
-    panel.current?.querySelector<HTMLElement>('input, button:not(:disabled)')?.focus()
-    return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus() }
-  }, [])
-
-  function keyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Escape') onClose()
-    if (event.key !== 'Tab') return
-    const items = panel.current?.querySelectorAll<HTMLElement>('input:not(:disabled), button:not(:disabled), a[href]')
-    if (!items?.length) return
-    const first = items[0]
-    const last = items[items.length - 1]
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    }
-    if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
-  }
+  const panel = useRef<HTMLDialogElement>(null)
+  const pressedOutside = useRef(false)
+  useLayoutEffect(() => {
+    const dialog = panel.current
+    if (!open || !dialog) return
+    pressedOutside.current = false
+    dialog.showModal()
+    dialog.querySelector<HTMLElement>('[data-initial-focus]')?.focus()
+    return () => dialog.close()
+  }, [open])
 
   return (
-    <div className={styles.overlay}>
-      <div ref={panel} className={`${styles.panel} ${wide ? styles.wide : compact ? styles.narrow : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={keyDown}>
-        <h2 id={id}>{title}</h2>
-        {children}
-      </div>
-    </div>
+    <dialog ref={panel} className={`${styles.panel} ${wide ? styles.wide : compact ? styles.narrow : ''}`}
+      aria-labelledby={id}
+      onPointerDown={event => { pressedOutside.current = onBackdrop(event) }}
+      onPointerCancel={() => { pressedOutside.current = false }}
+      onClick={event => {
+        if (pressedOutside.current && onBackdrop(event)) onClose()
+        pressedOutside.current = false
+      }}
+      onCancel={event => {
+        event.preventDefault()
+        onClose()
+      }}>
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
   )
 }

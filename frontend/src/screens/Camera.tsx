@@ -14,7 +14,7 @@ export function Camera({ stream, status, retry, ready }: {
   const blocked = status === 'blocked'
   const connected = status === 'ready'
   return (
-    <Stage screen={blocked ? 'camera-blocked' : 'camera'}>
+    <Stage title="카메라 및 마이크 확인" screen={blocked ? 'camera-blocked' : 'camera'}>
       <h1 className={styles.title}>{blocked ? '카메라를 켜야 시작할 수 있습니다' : '모두 화면에 들어오나요?'}</h1>
       <div className={styles.layout}>
         <div className={styles.preview}>
@@ -27,7 +27,7 @@ export function Camera({ stream, status, retry, ready }: {
           ) : <CameraVideo stream={stream} />}
         </div>
         <aside className={styles.devices}>
-          <div><h2>카메라</h2><p>{connected ? '연결됨' : blocked ? '차단됨' : '확인 중'}</p></div>
+          <div><h2>카메라</h2><p role="status">{connected ? '연결됨' : blocked ? '차단됨' : '확인 중'}</p></div>
           <div>
             <h2>마이크</h2>
             <p>{connected ? level > 0 ? '소리가 잘 들립니다' : '연결됨' : '확인 전'}</p>

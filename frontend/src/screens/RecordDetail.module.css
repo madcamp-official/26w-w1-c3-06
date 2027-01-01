@@ -4,3 +4,9 @@
 .actions { display: flex; gap: 12px; flex: 0 0 auto; }
 .warning { margin-top: -13px; color: var(--muted); font-size: 18px; line-height: 1.55; }
 .modalActions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+@media (width < 1280px), (height < 832px) {
+  .header { flex-wrap: wrap; gap: 12px; }
+  .header h1 { font-size: 25px; }
+  .header p { font-size: 16px; }
+  .warning { font-size: 16px; margin-top: 0; }
+}

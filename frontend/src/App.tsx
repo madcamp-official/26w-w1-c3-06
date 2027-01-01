@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { gameAnnouncement } from './game/announcement'
 import { drawGame } from './game/draw'
 import type { Actor, GameRecord } from './game/machine'
 import { useGame } from './game/useGame'
@@ -28,24 +29,47 @@ const resultPaths = new Set([resultPath, winnerPath, bestPath])
 interface Session {
   id: string
   actors: readonly Actor[]
-  replay: boolean
 }
 
-function GameSession({ session, again, home }: { session: Session; again: () => void; home: () => void }) {
+interface GameSessionProps {
+  session: Session
+  again: () => void
+  home: () => void
+}
+
+function GameSession(props: GameSessionProps) {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
-  const [ready, setReady] = useState(session.replay)
   const { stream, status, connect, stop } = useCamera()
-  const { game, dispatch, remaining, seconds } = useGame(session.id, session.actors, stream, mockScoringService, indexedDbRecords)
+
+  useEffect(() => {
+    if (status === 'idle' && (pathname === cameraPath || pathname === drawPath)) void connect()
+  }, [connect, pathname, status])
+
+  // The camera check is always the entry before the draw, so go back there to reconnect.
+  useEffect(() => {
+    if (status === 'blocked' && pathname === drawPath) navigate(-1)
+  }, [navigate, pathname, status])
+
+  if (pathname === cameraPath) {
+    return <Camera stream={stream} status={status} retry={() => { void connect() }}
+      ready={() => navigate({ pathname: drawPath, search })} />
+  }
+  return <Play {...props} stream={stream} stop={stop} />
+}
+
+function Play({ session, again, home, stream, stop }: GameSessionProps & { stream: MediaStream | null; stop: () => void }) {
+  const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  const [gameId] = useState(() => crypto.randomUUID())
+  const { game, dispatch, remaining, seconds } = useGame(gameId, session.actors, stream, mockScoringService, indexedDbRecords)
   const phase = game.phase
 
-  useEffect(() => { void connect() }, [connect])
   useEffect(() => {
     if (phase.kind === 'result') stop()
   }, [phase.kind, stop])
 
-  const destination = !ready ? cameraPath
-    : phase.kind === 'result' ? resultPaths.has(pathname) ? pathname : resultPath
+  const destination = phase.kind === 'result' ? resultPaths.has(pathname) ? pathname : resultPath
     : phase.kind === 'review' ? reviewPath
     : ['draw', 'spin', 'drawn', 'start'].includes(phase.kind) ? drawPath
     : roundPath
@@ -54,15 +78,15 @@ function GameSession({ session, again, home }: { session: Session; again: () => 
     if (pathname !== destination) navigate({ pathname: destination, search }, { replace: true })
   }, [destination, navigate, pathname, search])
 
-  if (!ready) {
-    return <Camera stream={stream} status={status} retry={() => { void connect() }} ready={() => setReady(true)} />
+  if (phase.kind !== 'result') {
+    return <>
+      <p className="sr-only" role="status" aria-atomic="true">{gameAnnouncement(game)}</p>
+      {destination === drawPath ? <DrawScreen game={game} seconds={seconds} connected={stream !== null} spin={() => {
+        dispatch({ type: 'draw', draw: drawGame(), now: performance.now() })
+      }} /> : <RoundScreen game={game} stream={stream} seconds={seconds} remaining={remaining} />}
+    </>
   }
-  if (destination === drawPath) {
-    return <DrawScreen game={game} seconds={seconds} spin={() => {
-      dispatch({ type: 'draw', draw: drawGame(), now: performance.now() })
-    }} />
-  }
-  if (phase.kind === 'result' && game.draw) {
+  if (game.draw) {
     const record: GameRecord = {
       id: game.id, actors: game.actors, scenes: game.scenes, line: game.draw.line, completedAt: phase.completedAt,
     }
@@ -71,27 +95,25 @@ function GameSession({ session, again, home }: { session: Session; again: () => 
     if (destination === bestPath) return <Best record={record} again={again} home={home} />
     return <Results record={record} saveFailed={phase.save === 'failed'} next={() => go(winnerPath)} />
   }
-  return <RoundScreen game={game} stream={stream} seconds={seconds} remaining={remaining} />
+  return null
 }
 
 export function App() {
-  const { pathname, search } = useLocation()
+  const { pathname, search, state } = useLocation()
   const navigate = useNavigate()
   const [consent, setConsent] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
   const insideGame = gamePaths.has(pathname)
-  const previouslyInside = useRef(false)
 
   useEffect(() => {
-    if (!insideGame && previouslyInside.current) setSession(null)
-    previouslyInside.current = insideGame
-  }, [insideGame])
+    if (!insideGame && !state?.showSetup) setSession(null)
+  }, [insideGame, state])
 
   if (insideGame) {
     if (!session) return <Navigate to={{ pathname: '/', search }} replace />
     return <GameSession key={session.id} session={session}
       again={() => {
-        setSession({ id: crypto.randomUUID(), actors: session.actors, replay: true })
+        setSession({ id: crypto.randomUUID(), actors: session.actors })
         navigate({ pathname: drawPath, search }, { replace: true })
       }}
       home={() => {
@@ -103,8 +125,8 @@ export function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<Home consent={consent} giveConsent={() => setConsent(true)} begin={actors => {
-        setSession({ id: crypto.randomUUID(), actors, replay: false })
+      <Route path="/" element={<Home consent={consent} initialActors={session?.actors} giveConsent={() => setConsent(true)} begin={actors => {
+        setSession({ id: crypto.randomUUID(), actors })
         navigate({ pathname: cameraPath, search })
       }} />} />
       <Route path="/leaderboard" element={<Leaderboard repository={indexedDbRecords} />} />

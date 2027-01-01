@@ -1,15 +1,5 @@
-import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import styles from './Stage.module.css'
-
-const WIDTH = 1280
-const HEIGHT = 832
-
-function subscribe(onResize: () => void) {
-  window.addEventListener('resize', onResize)
-  return () => window.removeEventListener('resize', onResize)
-}
-
-const scale = () => Math.min(window.innerWidth / WIDTH, window.innerHeight / HEIGHT)
 
 export function stageInk(hex: string, night = '#1e0a52') {
   const luminance = (value: string) => {
@@ -29,15 +19,28 @@ export function stageInk(hex: string, night = '#1e0a52') {
 
 export const stageAsset = (name: string) => `/design/stage/${name}.svg`
 
-export function Stage({ children, color, screen }: { children: ReactNode; color?: string; screen: string }) {
-  const factor = useSyncExternalStore(subscribe, scale)
-  const palette = {
-    '--scale': factor,
-    ...(color ? { '--scene-color': color, '--scene-ink': stageInk(color) } : {}),
-  } as CSSProperties
+const gameTitle = '누가 배우가 될 상인가'
+
+export function Stage({ children, color, screen, title }: {
+  children: ReactNode
+  color?: string
+  screen: string
+  title: string
+}) {
+  const main = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    document.title = title ? `${title} · ${gameTitle}` : gameTitle
+  }, [title])
+
+  // Only move focus when entering a new view, never on a timer or tab update.
+  useLayoutEffect(() => {
+    main.current?.focus({ preventScroll: true })
+  }, [])
+
+  const palette = color ? { '--scene-color': color, '--scene-ink': stageInk(color) } as CSSProperties : undefined
   return (
     <div className={color ? `${styles.viewport} ${styles.color}` : styles.viewport} style={palette}>
-      <main className={styles.stage} data-screen={screen}>
+      <main ref={main} tabIndex={-1} aria-label={title || gameTitle} className={styles.stage} data-screen={screen}>
         {children}
       </main>
     </div>

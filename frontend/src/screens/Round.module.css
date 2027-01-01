@@ -13,8 +13,8 @@
 .horizontal { top: 660px; left: 72px; width: 1136px; display: flex; gap: 16px; }
 .horizontal li { flex: 1 1 0; min-width: 0; }
 .header { position: absolute; top: 32px; left: 56px; right: 56px; height: 92px; display: grid; grid-template: minmax(0, 1fr) / 430px minmax(0, 1fr); gap: 24px; align-items: start; }
-.dialogueSlot { height: 100%; min-width: 0; padding-top: 10px; }
-.dialogueSlot h1 { font-size: 52px; line-height: 1.12; font-weight: 950; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+.dialogueSlot { height: 92px; min-width: 0; padding-top: 10px; }
+.dialogueSlot h1 { font-size: var(--line-size); line-height: 1.12; font-weight: 950; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
 .header ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; margin: 8px 0 0; list-style: none; gap: 14px; }
 .header li { min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #ffffff22; color: white; border-radius: 10px; padding: 6px 8px; font-weight: 850; line-height: 1.1; font-size: 19px; word-break: keep-all; overflow-wrap: anywhere; }
 .header img { width: 30px; height: 30px; flex: 0 0 auto; }
@@ -44,11 +44,75 @@
 .reviews { position: absolute; inset: 252px 56px 0; display: grid; grid-template-columns: repeat(var(--actors), minmax(0, 1fr)); gap: 24px; align-items: end; }
 .reviewCard { height: calc(560px - (var(--place, 1) - 1) * 40px); padding: 10px 10px 20px; border-radius: 20px 20px 0 0; background: var(--raised); animation: rise 550ms cubic-bezier(.2,.75,.22,1) both; }
 .reviewCard[data-light='true'] { background: white; color: var(--night); }
-.reviewVideo { height: 302px; border-radius: 12px; overflow: hidden; }
+.reviewVideo { height: 280px; border-radius: 12px; overflow: hidden; }
 .reviewMeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 13px 0; font-size: 22px; font-weight: 850; }
 .reviewMeta span { white-space: nowrap; }
-.score { font-size: 54px; font-weight: 950; padding: 0 12px; }
+.score { font-size: 54px; line-height: 1.1; font-weight: 950; padding: 0 12px; }
+@media (width >= 1280px) and (height >= 832px) {
+  .reviews:not(.scoring) .reviewCard { position: relative; }
+  .reviews:not(.scoring) .reviewCard::after {
+    content: '';
+    position: absolute;
+    inset: calc(100% - 1px) 0 auto;
+    height: calc((100vh - 832px) / 2 + 1px);
+    background: inherit;
+  }
+}
 .scoring { top: 260px; bottom: auto; }
 .scoring .reviewCard { height: 400px; border-radius: 20px; animation: none; }
 .scoring .reviewVideo { height: 320px; }
 @keyframes rise { from { transform: translateY(160px); opacity: .4; } }
+.nameTag { max-width: calc(100% - 40px); overflow-wrap: anywhere; }
+@media (width < 1280px), (height < 832px) {
+  .roundLabel, .emotionName, .introLine, .bigEmotion, .first, .order, .header, .take, .clock, .reviewTitle, .scoringTitle, .reviews {
+    position: static;
+    width: 100%;
+    height: auto;
+  }
+  .roundLabel, .first { font-size: clamp(18px, 3vw, 30px); }
+  .emotionName { min-height: 0; font-size: clamp(32px, 8vw, 78px); margin: 3vh 0; }
+  .introLine { font-size: clamp(24px, 4.4vw, 46px); }
+  .bigEmotion { margin: 2vh auto; width: min(36vw, 25vh); }
+  .order { margin: 12px auto; display: flex; flex-wrap: wrap; gap: 8px; }
+  .order li { min-height: 44px; padding: 6px 10px; font-size: 17px; flex: 1 1 135px; min-width: 0; }
+  .order li span { font-size: 14px; }
+  .header { display: block; }
+  .dialogueSlot { height: auto; padding: 0 0 12px; }
+  .dialogueSlot h1 { font-size: clamp(21px, 5.5vw, 34px); line-height: 1.25; }
+  .header ol { gap: 5px; margin: 0 0 10px; }
+  .header li { font-size: clamp(14px, 2vw, 18px); min-height: 40px; padding: 4px; gap: 3px; }
+  .header img { width: 22px; height: 22px; }
+  .take { padding: 6px; border-radius: 14px; }
+  .camera, .nextCamera { height: clamp(165px, 46vh, 460px); }
+  .rec, .nameTag { font-size: 16px; left: 8px; padding: 5px 8px; }
+  .rec { top: 8px; }
+  .nameTag { bottom: 8px; }
+  .nextActor { width: min(100%, 460px); padding: 12px; background: #e9e1ffe0; }
+  .nextActor strong { font-size: clamp(24px, 5vw, 48px); }
+  .nextActor p, .nextActor span { font-size: 18px; }
+  .progress { margin: 8px 4px 2px; height: 12px; }
+  .clock { display: flex; justify-content: center; align-items: center; font-size: 18px; gap: 10px; }
+  .clock img { width: 36px; height: 46px; }
+  .reviewTitle { flex-wrap: wrap; gap: 4px; }
+  .reviewTitle h2, .scoringTitle { font-size: 22px; }
+  .reviewTitle p { font-size: 16px; }
+  .reviews { margin-top: 12px; gap: 10px; align-items: stretch; }
+  .reviews .reviewCard { height: auto; padding: 6px; border-radius: 12px; }
+  .reviews .reviewVideo { height: clamp(96px, 32vh, 280px); }
+  .reviewMeta { font-size: 16px; padding: 6px 2px; flex-wrap: wrap; gap: 4px; }
+  .score { font-size: 22px; line-height: inherit; padding: 0 2px; }
+}
+@media (max-width: 599px) {
+  .header ol, .reviews { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reviews .reviewVideo { height: clamp(85px, 16vh, 175px); }
+}
+@media (max-height: 520px) and (min-width: 600px) {
+  .bigEmotion { float: right; }
+  .header { display: grid; grid-template-columns: 35% 1fr; gap: 10px; }
+  .header img { display: none; }
+  .dialogueSlot h1 { font-size: clamp(17px, 2.65vw, 26px); }
+  .take { float: left; width: 64%; }
+  .camera, .nextCamera { height: 59vh; }
+  .order:not(.horizontal), .clock { width: 34%; float: right; margin: 0 0 6px; gap: 4px; }
+  .order li { min-height: 36px; }
+}
