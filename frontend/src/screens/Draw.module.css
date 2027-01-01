@@ -1,32 +1,5 @@
-.title { position: absolute; top: 44px; width: 100%; text-align: center; font-size: 40px; font-weight: 900; }
-.machine { position: absolute; left: 190px; top: 128px; width: 900px; height: 452px; padding: 24px; background: white; border-radius: 20px; }
-.dialogue, .reel { position: relative; overflow: hidden; display: grid; place-items: center; background: var(--lilac); border-radius: 12px; color: var(--muted); font-weight: 950; }
-.dialogue { height: 156px; padding: 10px 30px; text-align: center; font-size: var(--line-size, 66px); line-height: 1.12; word-break: keep-all; }
-.chosen { color: var(--night); text-wrap: balance; }
-.reels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 16px; }
-.reel { height: 232px; font-size: 72px; }
-.reel:has(.disc) { display: flex; padding: 18px 8px 8px; align-items: center; flex-direction: column; justify-content: start; }
-.reel strong { display: grid; place-content: center; flex: 1; font-size: 27px; line-height: 1.12; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
-.disc { display: grid; place-items: center; width: 145px; height: 145px; flex: 0 0 auto; border-radius: 50%; background: white; }
-.disc img { width: 128px; height: 128px; }
-.strip, .lineStrip { position: absolute; inset: 0 0 auto; color: var(--night); }
-.strip { animation: reel var(--reel-duration) cubic-bezier(.08,.45,.18,1) both; }
-.strip > div { height: 232px; display: grid; place-items: center; }
-.strip img { width: 140px; height: 140px; }
-.lineStrip { animation: reel 1150ms cubic-bezier(.08,.45,.18,1) both; }
-.lineStrip > div { height: 156px; display: grid; place-items: center; padding: 0 20px; }
-@keyframes reel { to { transform: translateY(calc(-100% + 100% / 8)); } }
-.lineStrip { animation-name: textReel; }
-@keyframes textReel { to { transform: translateY(calc(-100% + 100% / 7)); } }
-.lever { position: absolute; top: 230px; left: 1090px; width: 130px; height: 314px; transform-origin: center; transition: transform 240ms ease-in; }
-.pulled { transform: scaleY(-1); }
-.spin { position: absolute; top: 665px; left: 50%; transform: translateX(-50%); }
-.spin:active:not(:disabled) { transform: translate(-50%, 6px); }
-.spinning:disabled { background: #ffffff24; color: var(--on-stage-muted); box-shadow: none; }
-.countdown { position: absolute; top: 618px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 28px; white-space: nowrap; }
-.countdown img { height: 165px; width: 124px; }
-.countdown strong { font-size: 40px; font-weight: 950; }
-.countdown p { font-size: 22px; color: var(--on-stage-muted); }
+.backdrop { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+.title { position: absolute; top: 24px; width: 100%; text-align: center; font-size: 36px; font-weight: 900; line-height: 44px; }
 .startTitle { position: absolute; left: 205px; top: 190px; }
 .startTitle img { width: 870px; height: 206px; }
 .startLine { position: absolute; top: 446px; left: 110px; width: 1060px; font-size: 70px; font-weight: 900; line-height: 1.12; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
@@ -34,23 +7,8 @@
 .startFaces img { width: 140px; height: 140px; animation: arrive 550ms ease-out both; }
 @keyframes arrive { from { transform: translateY(40px); opacity: 0; } }
 @media (width < 1280px), (height < 832px) {
-  .title, .machine, .spin, .countdown, .startTitle, .startLine, .startFaces { position: static; transform: none; }
+  .title, .startTitle, .startLine, .startFaces { position: static; transform: none; }
   .title { font-size: clamp(22px, 3.8vw, 36px); }
-  .machine { margin: 3vh auto; width: min(100%, 880px); padding: 10px; height: auto; }
-  .lever { display: none; }
-  .dialogue, .lineStrip > div { height: clamp(86px, 18vh, 150px); font-size: clamp(20px, 4vw, 40px); padding: 4px; }
-  .reels { gap: 6px; margin-top: 8px; }
-  .reel, .strip > div { height: clamp(110px, min(28vh, 40vw), 224px); }
-  .reel:has(.disc) { padding: 8px 2px; }
-  .disc, .strip img { width: min(14vw, 15vh); height: min(14vw, 15vh); }
-  .disc img { width: 88%; height: 88%; }
-  .reel strong { font-size: clamp(14px, 2.7vw, 24px); }
-  .spin { display: flex; margin: 0 auto 12px; }
-  .spin:active:not(:disabled) { transform: translateY(6px); }
-  .countdown { justify-content: center; white-space: normal; gap: 14px; }
-  .countdown img { width: 12vw; height: 12vh; }
-  .countdown strong { font-size: 24px; }
-  .countdown p { font-size: 16px; }
   .startTitle img { margin: 5vh auto; width: min(90%, 70vh); height: auto; }
   .startLine { width: 100%; font-size: clamp(26px, 6vw, 52px); }
   .startFaces { margin-top: 6vh; }
