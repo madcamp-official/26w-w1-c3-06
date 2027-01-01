@@ -51,6 +51,7 @@ export class ScoringQueue {
   private readonly pendingGameIds = new Map<string, string>()
   private readonly activeIds = new Set<string>()
   private readonly activeTasks = new Map<string, ActiveTask>()
+  private readonly requeueAfterActive = new Map<string, string | undefined>()
   private readonly inFlightPromises = new Set<Promise<void>>()
   private readonly idleWaiters: Array<() => void> = []
   private shuttingDown = false
@@ -69,7 +70,17 @@ export class ScoringQueue {
     if (this.shuttingDown) {
       return
     }
-    if (this.pendingSet.has(performanceId) || this.activeIds.has(performanceId)) {
+    if (this.pendingSet.has(performanceId)) {
+      if (gameId) {
+        this.pendingGameIds.set(performanceId, gameId)
+      }
+      return
+    }
+    if (this.activeIds.has(performanceId)) {
+      this.requeueAfterActive.set(
+        performanceId,
+        gameId ?? this.requeueAfterActive.get(performanceId),
+      )
       return
     }
     this.pendingQueue.push(performanceId)
@@ -87,6 +98,12 @@ export class ScoringQueue {
         this.pendingQueue.splice(i, 1)
         this.pendingSet.delete(perfId)
         this.pendingGameIds.delete(perfId)
+      }
+    }
+
+    for (const [perfId, queuedGameId] of this.requeueAfterActive) {
+      if (queuedGameId === gameId || this.activeTasks.get(perfId)?.gameId === gameId) {
+        this.requeueAfterActive.delete(perfId)
       }
     }
 
@@ -162,6 +179,7 @@ export class ScoringQueue {
     this.pendingQueue.length = 0
     this.pendingSet.clear()
     this.pendingGameIds.clear()
+    this.requeueAfterActive.clear()
 
     for (const task of this.activeTasks.values()) {
       task.controller.abort('shutdown')
@@ -188,7 +206,13 @@ export class ScoringQueue {
       const taskPromise = this.processOne(performanceId).finally(() => {
         this.activeIds.delete(performanceId)
         this.inFlightPromises.delete(taskPromise)
-        this.pump()
+        if (!this.shuttingDown && this.requeueAfterActive.has(performanceId)) {
+          const requeuedGameId = this.requeueAfterActive.get(performanceId)
+          this.requeueAfterActive.delete(performanceId)
+          this.enqueue(performanceId, requeuedGameId)
+        } else {
+          this.pump()
+        }
         this.notifyIdleIfNeeded()
       })
       this.inFlightPromises.add(taskPromise)

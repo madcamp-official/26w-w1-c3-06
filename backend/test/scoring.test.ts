@@ -577,4 +577,85 @@ describe('ScoringQueue with real PostgreSQL', () => {
     const remaining = await db.pool.query('SELECT id FROM performances WHERE id = $1', [perfId])
     expect(remaining.rows).toHaveLength(0)
   })
+
+  it('re-enqueues a performance requested while its failing attempt is still active', async () => {
+    const seeded = await seedGame(db, ['민수', '지영', '현우'])
+    const perfId = await insertPerformance(db, {
+      gameId: seeded.gameId,
+      playerId: seeded.playerIds[0]!,
+      roundNo: 1,
+      status: 'pending',
+    })
+
+    let attempts = 0
+    let rescoredDuringActiveWindow = false
+    const scorer = new MockScorer({
+      handler: async () => {
+        attempts += 1
+        if (attempts === 1) {
+          throw new Error('initial scoring failure')
+        }
+        return {
+          face: 9,
+          voice: 8,
+          acting: 7,
+          comment: '재채점에 성공했어요.',
+          model: 'mock-v1',
+          promptVersion: 'v1',
+        }
+      },
+    })
+
+    const originalQuery = db.pool.query.bind(db.pool)
+    const interceptedPool = new Proxy(db.pool, {
+      get(target, prop) {
+        if (prop === 'query') {
+          return async (...args: Parameters<typeof db.pool.query>) => {
+            const result = await originalQuery(...args)
+            const sql = typeof args[0] === 'string' ? args[0] : ''
+            if (!rescoredDuringActiveWindow && sql.includes("SET status = 'failed'")) {
+              rescoredDuringActiveWindow = true
+              await originalQuery(
+                `UPDATE performances
+                 SET status = 'pending'
+                 WHERE id = $1
+                   AND status = 'failed'`,
+                [perfId],
+              )
+              queue.enqueue(perfId, seeded.gameId)
+            }
+            return result
+          }
+        }
+        const value = Reflect.get(target, prop, target) as unknown
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+
+    const queue = new ScoringQueue({
+      pool: interceptedPool,
+      storage,
+      scorer,
+      maxRetries: 0,
+    })
+
+    queue.enqueue(perfId, seeded.gameId)
+    await queue.waitForIdle()
+
+    expect(rescoredDuringActiveWindow).toBe(true)
+    expect(attempts).toBe(2)
+
+    const row = (
+      await db.pool.query<{ status: string; score: number | null; comment: string | null }>(
+        'SELECT status, score, comment FROM performances WHERE id = $1',
+        [perfId],
+      )
+    ).rows[0]
+
+    expect(row).toEqual({
+      status: 'scored',
+      score: 83,
+      comment: '재채점에 성공했어요.',
+    })
+  })
 })
