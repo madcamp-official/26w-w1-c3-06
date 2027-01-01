@@ -34,6 +34,9 @@ const LOG_REDACT_PATHS = [
   'sig',
 ]
 
+const JSON_BODY_LIMIT_BYTES = 16 * 1024
+const MAX_VALIDATION_ISSUES = 5
+const MAX_VALIDATION_MESSAGE_CHARS = 500
 const MULTIPART_FILE_SIZE_CAP = MAX_VIDEO_BYTES + 1024 * 1024
 
 export interface BuildAppOptions {
@@ -85,11 +88,59 @@ function buildLoggerOption(
   }
 }
 
-function formatZodError(err: ZodError): string {
-  const details = err.issues.map((issue) =>
-    issue.path.length > 0 ? `${issue.path.map(String).join('.')}: ${issue.message}` : issue.message,
-  )
-  return details.join('; ') || 'Invalid request'
+function countCodePoints(value: string): number {
+  let count = 0
+  for (let i = 0; i < value.length; ) {
+    const cp = value.codePointAt(i)
+    i += cp !== undefined && cp > 0xffff ? 2 : 1
+    count += 1
+  }
+  return count
+}
+
+function truncateCodePoints(value: string, maxChars: number): string {
+  let codePoints = 0
+  let cutIndex = 0
+  let ellipsisCutIndex = 0
+  const keepBeforeEllipsis = Math.max(0, maxChars - 3)
+
+  for (const ch of value) {
+    codePoints += 1
+    cutIndex += ch.length
+    if (codePoints === keepBeforeEllipsis) {
+      ellipsisCutIndex = cutIndex
+    }
+    if (codePoints > maxChars) {
+      if (maxChars <= 3) {
+        return value.slice(0, cutIndex - ch.length)
+      }
+      return `${value.slice(0, ellipsisCutIndex)}...`
+    }
+  }
+  return value
+}
+
+export function formatZodError(err: ZodError): string {
+  if (err.issues.length === 0) {
+    return 'Invalid request'
+  }
+
+  const shownIssues = err.issues.slice(0, MAX_VALIDATION_ISSUES)
+  const details = shownIssues.map((issue) => {
+    const message = issue.code === 'unrecognized_keys' ? 'Unrecognized key(s)' : issue.message
+    return issue.path.length > 0 ? `${issue.path.map(String).join('.')}: ${message}` : message
+  })
+  const joined = details.join('; ')
+  const remaining = err.issues.length - shownIssues.length
+
+  if (remaining > 0) {
+    const suffix = `; and ${remaining} more issue(s)`
+    if (countCodePoints(joined) + countCodePoints(suffix) <= MAX_VALIDATION_MESSAGE_CHARS) {
+      return `${joined}${suffix}`
+    }
+  }
+
+  return truncateCodePoints(joined, MAX_VALIDATION_MESSAGE_CHARS)
 }
 
 function getFastifyErrorCode(err: unknown): string | undefined {
@@ -111,6 +162,7 @@ function toFastifyTrustProxy(value: boolean | number): FastifyServerOptions['tru
 
 export function buildApp(options: BuildAppOptions): BuiltApp {
   const app = Fastify({
+    bodyLimit: JSON_BODY_LIMIT_BYTES,
     trustProxy: toFastifyTrustProxy(options.config.trustProxy),
     logger: buildLoggerOption(options.logger),
   })
