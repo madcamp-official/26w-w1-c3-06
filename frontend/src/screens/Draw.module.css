@@ -1,0 +1,34 @@
+.title { position: absolute; top: 44px; width: 100%; text-align: center; font-size: 40px; font-weight: 900; }
+.machine { position: absolute; left: 190px; top: 128px; width: 900px; height: 452px; padding: 24px; background: white; border-radius: 20px; }
+.dialogue, .reel { position: relative; overflow: hidden; display: grid; place-items: center; background: var(--lilac); border-radius: 12px; color: var(--lilac-deep); font-weight: 950; }
+.dialogue { height: 156px; padding: 10px 30px; text-align: center; font-size: 66px; line-height: 1.12; word-break: keep-all; }
+.chosen { color: var(--night); }
+.reels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 16px; }
+.reel { height: 232px; font-size: 72px; }
+.reel:has(.disc) { display: flex; padding: 18px 8px 8px; align-items: center; flex-direction: column; justify-content: start; }
+.reel strong { display: grid; place-content: center; flex: 1; font-size: 27px; line-height: 1.12; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.disc { display: grid; place-items: center; width: 145px; height: 145px; flex: 0 0 auto; border-radius: 50%; background: white; }
+.disc img { width: 128px; height: 128px; }
+.strip, .lineStrip { position: absolute; inset: 0 0 auto; color: var(--night); }
+.strip { animation: reel var(--reel-duration) cubic-bezier(.08,.45,.18,1) both; }
+.strip > div { height: 232px; display: grid; place-items: center; }
+.strip img { width: 140px; height: 140px; }
+.lineStrip { animation: reel 1150ms cubic-bezier(.08,.45,.18,1) both; }
+.lineStrip > div { height: 156px; display: grid; place-items: center; padding: 0 20px; }
+@keyframes reel { to { transform: translateY(calc(-100% + 100% / 8)); } }
+.lineStrip { animation-name: textReel; }
+@keyframes textReel { to { transform: translateY(calc(-100% + 100% / 7)); } }
+.lever { position: absolute; top: 230px; left: 1090px; width: 130px; height: 314px; transform-origin: center; transition: transform 240ms ease-in; }
+.pulled { transform: scaleY(-1); }
+.spin { position: absolute; top: 665px; left: 50%; transform: translateX(-50%); }
+.spin:active:not(:disabled) { transform: translate(-50%, 6px); }
+.countdown { position: absolute; top: 618px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 28px; white-space: nowrap; }
+.countdown img { height: 165px; width: 124px; }
+.countdown strong { font-size: 40px; font-weight: 950; }
+.countdown p { font-size: 22px; color: var(--on-stage-muted); }
+.startTitle { position: absolute; left: 205px; top: 190px; }
+.startTitle img { width: 870px; height: 206px; }
+.startLine { position: absolute; top: 446px; left: 110px; width: 1060px; font-size: 70px; font-weight: 900; line-height: 1.12; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.startFaces { position: absolute; left: 92px; right: 92px; bottom: -24px; display: flex; justify-content: space-between; }
+.startFaces img { width: 140px; height: 140px; animation: arrive 550ms ease-out both; }
+@keyframes arrive { from { transform: translateY(160px); } }
