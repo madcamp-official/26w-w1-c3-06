@@ -162,7 +162,17 @@ curl -fsS http://127.0.0.1:8080/deploy-status.json
 - 파일은 `deploy/status/deploy-status.json`에 원자적으로 갱신되며 저장소에 추적되지 않는다. Caddy가 디렉터리를 읽기 전용 바인드 마운트로 서빙하므로 상태가 바뀔 때 컨테이너를 재시작하지 않는다.
 - 응답 헤더는 `Cache-Control: no-cache, no-store, must-revalidate`를 포함하며, 상태 파일이 아직 없으면 `index.html`이 아닌 HTTP `404`를 반환한다.
 
-2. **타이머와 실행 로그 확인**
+2. **GitHub Actions와 Deployments에서 확인**
+
+`main`에 커밋이 머지되면 `.github/workflows/deploy-status.yml` (`Deploy Status`) 워크플로가 자동 실행된다. 워크플로는 VM에 접속하지 않고 공개 주소(`https://actor-challenge.madcamp-kaist.org/deploy-status.json`)만 약 10초 간격으로 읽으며 `contents: read` 권한만 사용한다.
+
+- **확인 위치**: GitHub 저장소의 **Actions** 탭, `main` 커밋 옆 체크 표시, 저장소 **Deployments (`production`)** 메뉴에서 진행 단계와 결과를 확인할 수 있다.
+- **단계 표시**: `VM이 커밋을 확인할 때까지 대기`, `이미지 빌드`, `컨테이너 교체와 상태 확인` 3단계로 구분되며, 문서만 바뀐 커밋처럼 중간 단계가 짧아 생략돼도 정상 통과한다. 실행이 끝나면 Job Summary에 상태, 이번 커밋, 배포된 커밋, 시각, 게임 주소 표가 남는다.
+- **연속 머지 처리**: 새 커밋이 연달아 머지되면 이전 실행은 자동 취소된다. 더 새로운 커밋이 먼저 시도되어 이번 커밋을 건너뛴 경우에도 실패로 표시하지 않고 건너뛰었다는 안내를 남긴다.
+- **실패 구분과 재시도 갱신**: `failed`는 기존 버전이 계속 서비스 중인 실패다. VM이 같은 커밋을 최대 3회까지 자동 재시도하므로, 이후 재시도에서 성공했다면 실패한 워크플로를 **Re-run**해 표시를 갱신한다. `degraded`는 자동 되돌리기까지 실패한 상태이므로 즉시 VM 컨테이너와 로그를 점검한다.
+- **시간 초과**: 전체 제한 시간은 25분이다. 초과하면 마지막으로 읽은 상태와 함께 VM의 `actor-challenge-deploy.timer` 점검을 안내하며 실패한다.
+
+3. **타이머와 실행 로그 확인**
 
 ```bash
 systemctl list-timers actor-challenge-deploy.timer
