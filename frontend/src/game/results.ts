@@ -1,0 +1,33 @@
+import type { Actor, GameRecord, Scene } from './machine'
+
+export function rank<T>(items: readonly T[], score: (item: T) => number) {
+  const sorted = [...items].sort((left, right) => score(right) - score(left))
+  let place = 0
+  return sorted.map((item, index) => {
+    if (!index || score(sorted[index - 1]) !== score(item)) place = index + 1
+    return { item, place }
+  })
+}
+
+export const sceneScore = (scene: Scene) => scene.rating?.score ?? 0
+
+export interface ActorResult {
+  actor: Actor
+  scenes: readonly Scene[]
+  best: Scene
+  total: number
+  lastTake: number
+}
+
+export function actorResults(record: GameRecord): ActorResult[] {
+  return record.actors.map(actor => {
+    const scenes = record.scenes.filter(scene => scene.actorId === actor.id)
+    return {
+      actor,
+      scenes,
+      best: rank(scenes, sceneScore)[0].item,
+      total: scenes.reduce((sum, scene) => sum + sceneScore(scene), 0),
+      lastTake: record.scenes.findLastIndex(scene => scene.actorId === actor.id),
+    }
+  })
+}
