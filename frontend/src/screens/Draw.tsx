@@ -46,8 +46,8 @@ export function DrawScreen({ game, seconds, spin }: { game: Game; seconds: numbe
       <h1 className={styles.title}>{ready ? '이 대사를 네 가지 감정으로 연기합니다' : spinning ? '대사와 감정을 고르고 있습니다' : '어떤 연기를 하게 될까요?'}</h1>
       <img className={`${styles.lever} ${spinning || ready ? styles.pulled : ''}`} src={stageAsset('lever')} alt="" />
       <div className={styles.machine}>
-        <div className={`${styles.dialogue} ${ready ? styles.chosen : ''}`} style={ready && draw && draw.line.length > 18 ? { fontSize: 58 } : undefined}>
-          {spinning && draw ? <div className={styles.lineStrip}>
+        <div className={`${styles.dialogue} ${ready ? styles.chosen : ''}`} style={ready && draw && draw.line.length > 18 ? { '--line-size': '58px' } as CSSProperties : undefined}>
+          {spinning && draw ? <div className={styles.lineStrip} aria-hidden="true">
             {[...lines.slice(0, 6), draw.line].map((line, index) => <div key={index}>{line}</div>)}
           </div> : draw?.line ?? '?'}
         </div>

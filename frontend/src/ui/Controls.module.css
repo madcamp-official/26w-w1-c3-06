@@ -61,3 +61,11 @@
 @media (prefers-reduced-motion: reduce) {
   .panel, .panel::backdrop { transition: none; }
 }
+@media (max-width: 600px), (max-height: 510px) {
+  .panel { padding: 20px 18px 26px; }
+  .panel h2 { font-size: 22px; margin-bottom: 18px; word-break: keep-all; }
+}
+@media (max-width: 600px) {
+  .button { min-height: 48px; font-size: 18px; padding: 10px 16px; }
+  .large { font-size: 32px; padding: 14px 38px; }
+}

@@ -1,15 +1,5 @@
-import { useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import styles from './Stage.module.css'
-
-const WIDTH = 1280
-const HEIGHT = 832
-
-function subscribe(onResize: () => void) {
-  window.addEventListener('resize', onResize)
-  return () => window.removeEventListener('resize', onResize)
-}
-
-const scale = () => Math.min(window.innerWidth / WIDTH, window.innerHeight / HEIGHT)
 
 export function stageInk(hex: string, night = '#1e0a52') {
   const luminance = (value: string) => {
@@ -47,11 +37,7 @@ export function Stage({ children, color, screen, title }: {
     main.current?.focus({ preventScroll: true })
   }, [])
 
-  const factor = useSyncExternalStore(subscribe, scale)
-  const palette = {
-    '--scale': factor,
-    ...(color ? { '--scene-color': color, '--scene-ink': stageInk(color) } : {}),
-  } as CSSProperties
+  const palette = color ? { '--scene-color': color, '--scene-ink': stageInk(color) } as CSSProperties : undefined
   return (
     <div className={color ? `${styles.viewport} ${styles.color}` : styles.viewport} style={palette}>
       <main ref={main} tabIndex={-1} aria-label={title || gameTitle} className={styles.stage} data-screen={screen}>

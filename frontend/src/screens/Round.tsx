@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import { emotionIcon, type Emotion } from '../game/emotions'
 import { currentActor, duration, orderForRound, roundScenes, type Actor, type Game } from '../game/machine'
 import { rank, sceneScore } from '../game/results'
@@ -24,48 +24,12 @@ function Order({ actors, turn, phase }: {
 }
 
 function RoundHeader({ line, emotions, round }: { line: string; emotions: readonly Emotion[]; round: number }) {
-  const slot = useRef<HTMLDivElement>(null)
-  const title = useRef<HTMLHeadingElement>(null)
-
-  useLayoutEffect(() => {
-    const available = slot.current
-    const heading = title.current
-    if (!available || !heading) return
-
-    const text = document.createRange()
-    text.selectNodeContents(heading)
-
-    const fit = () => {
-      const slotBounds = available.getBoundingClientRect()
-      let min = 1
-      let max = 52
-      while (min < max) {
-        const size = Math.ceil((min + max) / 2)
-        heading.style.fontSize = `${size}px`
-        const textBounds = text.getBoundingClientRect()
-        if (textBounds.right <= slotBounds.right && textBounds.top >= slotBounds.top && textBounds.bottom <= slotBounds.bottom) {
-          min = size
-        } else {
-          max = size - 1
-        }
-      }
-      heading.style.fontSize = `${min}px`
-    }
-
-    fit()
-    const resize = new ResizeObserver(fit)
-    resize.observe(available)
-    document.fonts.addEventListener('loadingdone', fit)
-    return () => {
-      resize.disconnect()
-      document.fonts.removeEventListener('loadingdone', fit)
-    }
-  }, [line])
-
+  // The desktop slot fits one large line or two smaller lines of Korean text.
+  const lineSize = line.length <= 8 ? 52 : line.length <= 10 ? 42 : line.length <= 20 ? 33 : 29
   return (
     <header className={styles.header}>
-      <div className={styles.dialogueSlot} ref={slot}>
-        <h1 ref={title}>{line}</h1>
+      <div className={styles.dialogueSlot}>
+        <h1 style={{ '--line-size': `${lineSize}px` } as CSSProperties}>{line}</h1>
       </div>
       <ol aria-label="감정 진행">
         {emotions.map((emotion, index) => (

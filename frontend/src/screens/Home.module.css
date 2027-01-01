@@ -27,13 +27,33 @@
 .count { justify-content: space-between; font-size: 20px; }
 .count > div { gap: 24px; font-size: 24px; }
 .count button { width: 50px; min-height: 46px; padding: 0; font-size: 27px; }
-.names { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .names label { display: grid; gap: 6px; font-size: 16px; font-weight: 750; }
 .names input { width: 100%; min-width: 0; padding: 10px 14px; min-height: 54px; border: 2px solid #8976b3; background: var(--input); border-radius: 10px; color: var(--night); font-size: 19px; font-weight: 750; }
 .names input:focus { border-color: var(--violet); background: white; }
 @media (forced-colors: none) {
   .names input:focus { outline: none; box-shadow: inset 0 0 0 1px var(--violet); }
 }
+@media (max-width: 600px), (max-height: 510px) {
+  .terms { grid-template-columns: auto 1fr; gap: 10px; }
+  .terms dt, .terms dd, .agreement { font-size: 16px; }
+  .agreement { gap: 8px; word-break: keep-all; }
+  .form { gap: 18px; }
+  .count > div { gap: 10px; font-size: 19px; }
+  .names { gap: 12px; }
+  .names input { font-size: 16px; padding: 8px; min-height: 44px; }
+}
 @media (forced-colors: active) {
   .agreement input { appearance: auto; }
+}
+@media (width < 1280px), (height < 832px) {
+  .home { display: grid; justify-items: center; align-content: center; gap: clamp(16px, 5vh, 40px); padding: 12px 0 8vh; min-height: min-content; overflow: hidden; }
+  .title, .actions { position: relative; inset: auto; transform: none; }
+  .title img { width: min(88vw, 889px); height: auto; }
+  .actions { gap: 20px; }
+  .title { min-width: 0; }
+}
+@media (max-height: 680px) and (min-width: 520px) {
+  .title img { width: min(86vw, 112vh, 740px); }
+  .actions { grid-auto-flow: column; align-items: center; }
 }
