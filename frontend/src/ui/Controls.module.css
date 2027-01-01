@@ -1,0 +1,39 @@
+.button {
+  --button-face: var(--white);
+  --button-edge: var(--lilac-deep);
+  --button-ink: var(--night);
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 64px;
+  padding: 12px 32px;
+  border: 0;
+  border-radius: var(--small-radius);
+  background: var(--button-face);
+  box-shadow: 0 6px 0 var(--button-edge);
+  color: var(--button-ink);
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 900;
+  transition: transform 130ms ease, box-shadow 130ms ease, filter 130ms ease;
+}
+.button:hover:not(:disabled) { filter: brightness(1.055); }
+.button:active:not(:disabled) { transform: translateY(6px); box-shadow: 0 0 0 var(--button-edge); }
+.button:disabled { --button-face: var(--input); --button-edge: #dfd4f8; --button-ink: #8d7eac; }
+.violet { --button-face: var(--violet); --button-edge: #35108a; --button-ink: white; }
+.raised { --button-face: var(--raised); --button-edge: #2a0c70; --button-ink: white; }
+.light { --button-face: var(--lilac); --button-edge: var(--lilac-deep); }
+.large { font-size: 38.4px; min-height: 94px; padding: 20px 57.6px; border-radius: 14.4px; }
+.compact { font-size: 20px; min-height: 56px; }
+.normal { min-height: 64px; }
+.overlay { position: absolute; z-index: 5; inset: 0; background: var(--scrim); display: grid; place-items: center; }
+.panel {
+  width: 560px;
+  padding: 28px 36px 34px;
+  color: var(--night);
+  background: white;
+  border-radius: var(--large-radius);
+  box-shadow: 0 8px 0 var(--lilac-deep);
+}
+.panel h2 { font-size: 28px; font-weight: 900; margin-bottom: 24px; line-height: 1.3; }
+.wide { width: 600px; }
