@@ -1,0 +1,23 @@
+.scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: 40px 56px 56px; color: white; scrollbar-width: thin; scrollbar-color: #bca5f3 transparent; }
+.scroll > h1 { margin-bottom: 20px; font-size: 40px; font-weight: 950; }
+.scroll footer { margin-top: 28px; display: grid; justify-items: center; }
+.card { padding: 24px 32px; margin-bottom: 24px; border-radius: 20px; background: white; color: var(--night); }
+.card header, .actor, .total { display: flex; align-items: center; }
+.card header { justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.actor { gap: 16px; min-width: 0; }
+.actor h2 { font-size: 40px; line-height: 1.1; font-weight: 950; overflow-wrap: anywhere; }
+.avatar { width: 72px; height: 72px; flex: 0 0 auto; border-radius: 50%; overflow: hidden; }
+.total { gap: 14px; white-space: nowrap; }
+.total span { font-size: 18px; color: var(--muted); }
+.total strong { color: var(--violet); font-size: 40px; font-weight: 950; }
+.scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; }
+.scene { display: grid; align-items: center; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; min-height: 132px; }
+.clip { height: 132px; overflow: hidden; border-radius: 12px; }
+.clipButton { display: block; position: relative; width: 100%; height: 100%; padding: 0; border: 0; background: var(--lilac); }
+.clipButton span { position: absolute; left: 12px; bottom: 12px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--night); color: white; }
+.clipButton:focus-visible { outline-offset: -4px; }
+.feedback { display: grid; gap: 8px; }
+.feedback > div { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.feedback h3 { font-size: 20px; line-height: 1.16; font-weight: 900; word-break: keep-all; overflow-wrap: anywhere; }
+.feedback strong { font-size: 28px; font-weight: 950; }
+.feedback p { padding-left: 40px; font-size: 18px; line-height: 1.4; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
