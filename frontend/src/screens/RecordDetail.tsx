@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import type { GameRecord } from '../game/machine'
 import { actorResults, rank } from '../game/results'
 import type { RecordRepository } from '../services/records'
@@ -14,6 +14,7 @@ const date = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', h
 export function RecordDetail({ repository }: { repository: RecordRepository }) {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { search } = useLocation()
   const [record, setRecord] = useState<GameRecord | null | undefined>(undefined)
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -28,7 +29,7 @@ export function RecordDetail({ repository }: { repository: RecordRepository }) {
     return () => { active = false }
   }, [id, repository])
 
-  if (record === null) return <Navigate to="/leaderboard" replace />
+  if (record === null) return <Navigate to={{ pathname: '/leaderboard', search }} replace />
   if (!record) return <Stage screen="detail">{null}</Stage>
   const standings = rank(actorResults(record).sort((a, b) => a.lastTake - b.lastTake), result => result.total)
   const close = () => { if (!busy) setConfirm(false) }
@@ -39,7 +40,7 @@ export function RecordDetail({ repository }: { repository: RecordRepository }) {
     setFailed(false)
     try {
       await repository.remove(gameId)
-      navigate('/leaderboard', { replace: true })
+      navigate({ pathname: '/leaderboard', search }, { replace: true })
     } catch {
       setFailed(true)
       setBusy(false)
@@ -55,7 +56,7 @@ export function RecordDetail({ repository }: { repository: RecordRepository }) {
             <p>{date.format(record.completedAt)} · {record.actors.map(actor => actor.name).join(', ')}</p>
           </div>
           <div className={styles.actions}>
-            <Button size="compact" tone="raised" onClick={() => navigate('/leaderboard')}>목록으로</Button>
+            <Button size="compact" tone="raised" onClick={() => navigate({ pathname: '/leaderboard', search })}>목록으로</Button>
             <Button size="compact" tone="raised" onClick={() => setConfirm(true)}>삭제</Button>
           </div>
         </header>

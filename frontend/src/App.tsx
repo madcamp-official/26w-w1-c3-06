@@ -109,7 +109,7 @@ export function App() {
       }} />} />
       <Route path="/leaderboard" element={<Leaderboard repository={indexedDbRecords} />} />
       <Route path="/leaderboard/:id" element={<RecordDetail key={pathname} repository={indexedDbRecords} />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to={{ pathname: '/', search }} replace />} />
     </Routes>
   )
 }

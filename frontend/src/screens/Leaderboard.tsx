@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { emotionIcon, emotions } from '../game/emotions'
 import type { GameRecord } from '../game/machine'
 import { rank } from '../game/results'
@@ -17,6 +17,7 @@ function isLocal(row: PublicRecord): row is LocalRecord { return 'gameId' in row
 
 export function Leaderboard({ repository }: { repository: RecordRepository }) {
   const navigate = useNavigate()
+  const { search } = useLocation()
   const [games, setGames] = useState<readonly GameRecord[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [all, setAll] = useState(false)
@@ -45,14 +46,14 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
           <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>이 컴퓨터</button>
           <button type="button" aria-pressed={all} onClick={() => setAll(true)}>전체</button>
         </div>
-        <Button tone="raised" size="compact" onClick={() => navigate('/')}>처음으로</Button>
+        <Button tone="raised" size="compact" onClick={() => navigate({ pathname: '/', search })}>처음으로</Button>
       </header>
       {failed && <p className={styles.empty} role="status">기록을 불러오지 못했습니다.</p>}
       {games && !rows.length && <section className={styles.empty}>
         <img src={emotionIcon(curious)} width="200" height="200" alt="" />
         <h2>아직 기록이 없습니다</h2>
         <p>게임을 끝까지 마치면 이곳에 순위가 나타납니다.</p>
-        <Button onClick={() => navigate('/')}>게임 시작</Button>
+        <Button onClick={() => navigate({ pathname: '/', search })}>게임 시작</Button>
       </section>}
       {!!rows.length && (
         <div className={styles.content}>
@@ -74,7 +75,7 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
                 </>
               )
               return local
-                ? <Link key={rowKey(item, index)} className={styles.podiumEntry} data-slot={index} to={`/leaderboard/${local.gameId}`}>{body}</Link>
+                ? <Link key={rowKey(item, index)} className={styles.podiumEntry} data-slot={index} to={{ pathname: `/leaderboard/${local.gameId}`, search }}>{body}</Link>
                 : <article key={rowKey(item, index)} className={styles.podiumEntry} data-slot={index}>{body}</article>
             })}
           </section>
@@ -83,7 +84,7 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
               const body = <><b>{place}위</b><strong>{item.name}</strong><span>{item.line} · {shortDate.format(item.completedAt)}</span><b>{item.total}점</b></>
               return <li key={rowKey(item, index)}>
                 {isLocal(item)
-                  ? <Link className={styles.row} to={`/leaderboard/${item.gameId}`}>{body}</Link>
+                  ? <Link className={styles.row} to={{ pathname: `/leaderboard/${item.gameId}`, search }}>{body}</Link>
                   : <div className={styles.row}>{body}</div>}
               </li>
             })}

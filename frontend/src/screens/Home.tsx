@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import type { Actor } from '../game/machine'
 import { Button, Modal } from '../ui/Controls'
 import { Stage, stageAsset } from '../ui/Stage'
@@ -35,6 +35,7 @@ export function Home({ consent, giveConsent, begin }: {
   begin: (actors: readonly Actor[]) => void
 }) {
   const navigate = useNavigate()
+  const { search } = useLocation()
   const [modal, setModal] = useState<'consent' | 'setup' | null>(null)
   const [checked, setChecked] = useState(false)
   const [count, setCount] = useState(4)
@@ -66,7 +67,7 @@ export function Home({ consent, giveConsent, begin }: {
         <h1 className={styles.title}><img src={stageAsset('title')} alt="누가 배우가 될 상인가" /></h1>
         <div className={`${styles.actions} ${!SHOW_LEADERBOARD || modal ? styles.lower : ''}`}>
           <Button size="large" onClick={start}>게임 시작</Button>
-          {SHOW_LEADERBOARD && !modal && <Button tone="raised" size="compact" onClick={() => navigate('/leaderboard')}>리더보드</Button>}
+          {SHOW_LEADERBOARD && !modal && <Button tone="raised" size="compact" onClick={() => navigate({ pathname: '/leaderboard', search })}>리더보드</Button>}
         </div>
       </div>
       {modal === 'consent' && (
