@@ -68,7 +68,8 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
                     <img src={stageAsset(`podium-${place}`)} alt="" />
                     <span className={styles.srOnly}>{place}위</span>
                     <strong>{item.name}</strong><b>{item.total}점</b>
-                    <p>{item.line} · {shortDate.format(item.completedAt)}</p>
+                    <p>{item.line}</p>
+                    <time dateTime={new Date(item.completedAt).toISOString()}>{shortDate.format(item.completedAt)}</time>
                   </div>
                 </>
               )

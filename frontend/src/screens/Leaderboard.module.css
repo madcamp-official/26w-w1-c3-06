@@ -21,7 +21,9 @@ a.podiumEntry:hover, a.row:hover { filter: brightness(1.1); }
 .podiumMeta > img { width: auto; height: 84px; object-fit: contain; margin-bottom: 9px; }
 .podiumMeta strong { font-size: 28px; font-weight: 950; line-height: 1.15; overflow-wrap: anywhere; }
 .podiumMeta b { font-size: 50px; font-weight: 950; line-height: 1.17; }
-.podiumMeta p { margin-top: 7px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.podiumMeta p, .podiumMeta time { font-size: 15px; line-height: 1.35; }
+.podiumMeta p { margin-top: 7px; overflow-wrap: anywhere; }
+.podiumMeta time { white-space: nowrap; }
 .list { list-style: none; display: grid; align-content: start; gap: 16px; margin: 0; padding: 0 0 20px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .row { display: grid; grid-template-columns: 46px 82px minmax(0, 1fr) 82px; gap: 12px; align-items: center; min-height: 72px; padding: 12px 20px; background: #ffffff24; color: white; border-radius: 12px; text-decoration: none; font-size: 20px; }
 .row strong { overflow-wrap: anywhere; line-height: 1.15; }
