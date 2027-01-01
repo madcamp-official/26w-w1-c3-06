@@ -32,13 +32,18 @@ function RoundHeader({ line, emotions, round }: { line: string; emotions: readon
     const heading = title.current
     if (!available || !heading) return
 
+    const text = document.createRange()
+    text.selectNodeContents(heading)
+
     const fit = () => {
+      const slotBounds = available.getBoundingClientRect()
       let min = 1
       let max = 52
       while (min < max) {
         const size = Math.ceil((min + max) / 2)
         heading.style.fontSize = `${size}px`
-        if (heading.scrollHeight <= available.clientHeight && heading.scrollWidth <= available.clientWidth) {
+        const textBounds = text.getBoundingClientRect()
+        if (textBounds.right <= slotBounds.right && textBounds.top >= slotBounds.top && textBounds.bottom <= slotBounds.bottom) {
           min = size
         } else {
           max = size - 1
