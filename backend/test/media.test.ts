@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
@@ -192,6 +192,70 @@ describe('MediaStorage', () => {
     expect(() => storage.resolvePath('/etc/passwd')).toThrow(AppError)
     expect(() => storage.resolvePath('games/a/\0bad.webm')).toThrow(AppError)
     expect(() => storage.gameRelativePath('../bad', randomUUID(), 'video', 'webm')).toThrow(AppError)
+  })
+
+  it('rejects premature stream abort without error and cleans up the temp file', async () => {
+    let pushed = false
+    const abortedStream = new Readable({
+      read() {
+        if (!pushed) {
+          pushed = true
+          this.push(makeWebmHead())
+          queueMicrotask(() => {
+            this.destroy()
+          })
+        }
+      },
+    })
+
+    await expect(storage.stageStream(abortedStream, MAX_VIDEO_BYTES)).rejects.toMatchObject({
+      code: 'ERR_STREAM_PREMATURE_CLOSE',
+    })
+    expect(await readdir(path.join(tempRoot, '.tmp'))).toEqual([])
+  })
+
+  it('rejects stream error mid-upload and cleans up the temp file', async () => {
+    let pushed = false
+    const erroredStream = new Readable({
+      read() {
+        if (!pushed) {
+          pushed = true
+          this.push(makeWebmHead())
+          queueMicrotask(() => {
+            this.destroy(new Error('client socket reset'))
+          })
+        }
+      },
+    })
+
+    await expect(storage.stageStream(erroredStream, MAX_VIDEO_BYTES)).rejects.toThrow(
+      'client socket reset',
+    )
+    expect(await readdir(path.join(tempRoot, '.tmp'))).toEqual([])
+  })
+
+  it('cleans stale temp files without touching committed game files and handles missing .tmp', async () => {
+    expect(await storage.cleanupStaleTemps()).toBe(0)
+
+    const gameId = randomUUID()
+    const perfId = randomUUID()
+    const relPath = storage.gameRelativePath(gameId, perfId, 'video', 'webm')
+    const committedPayload = makeWebmHead()
+    const staged = await storage.stageStream(Readable.from([committedPayload]), MAX_VIDEO_BYTES)
+    await storage.commitFile(staged.tempPath, relPath)
+
+    const tmpDir = path.join(tempRoot, '.tmp')
+    await mkdir(path.join(tmpDir, 'nested-stale'), { recursive: true })
+    await writeFile(path.join(tmpDir, 'stale-1.part'), Buffer.from('partial-1'))
+    await writeFile(path.join(tmpDir, 'stale-2.part'), Buffer.from('partial-2'))
+    await writeFile(path.join(tmpDir, 'nested-stale', 'chunk.part'), Buffer.from('nested'))
+
+    expect(await storage.cleanupStaleTemps()).toBe(3)
+    expect(await readdir(tmpDir)).toEqual([])
+    expect(await storage.cleanupStaleTemps()).toBe(0)
+
+    const committedAfter = await readFile(storage.resolvePath(relPath))
+    expect(committedAfter.equals(committedPayload)).toBe(true)
   })
 })
 
