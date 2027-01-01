@@ -1,10 +1,15 @@
-import { actorResults, rank, type ActorResult } from '../game/results'
-import type { GameRecord } from '../game/machine'
+import { actorResults, rank } from '../game/results'
+import type { GameRecord, Scene } from '../game/machine'
 import type { Emotion } from '../game/emotions'
+
+export type Board<Row> = readonly { item: Row; place: number }[]
 
 export interface RecordRepository {
   save(record: GameRecord): Promise<void>
-  list(): Promise<readonly GameRecord[]>
+  /** Games played on this computer. */
+  deviceBoard(): Promise<Board<LocalRecord>>
+  /** Every player. Only public fields. */
+  publicBoard(): Promise<Board<PublicRecord>>
   get(id: string): Promise<GameRecord | undefined>
   remove(id: string): Promise<void>
 }
@@ -50,6 +55,11 @@ function result<T>(request: IDBRequest<T>): Promise<T> {
   })
 }
 
+async function listGames(): Promise<GameRecord[]> {
+  const db = await open()
+  return result<GameRecord[]>(db.transaction(storeName).objectStore(storeName).getAll())
+}
+
 export const indexedDbRecords: RecordRepository = {
   async save(record) {
     const db = await open()
@@ -61,9 +71,11 @@ export const indexedDbRecords: RecordRepository = {
     }
     await committed(transaction)
   },
-  async list() {
-    const db = await open()
-    return result<GameRecord[]>(db.transaction(storeName).objectStore(storeName).getAll())
+  async deviceBoard() {
+    return rank(leaderboardRows(await listGames()), row => row.total)
+  },
+  async publicBoard() {
+    return publicLeaderboard(leaderboardRows(await listGames()))
   },
   async get(id) {
     const db = await open()
@@ -98,12 +110,13 @@ export interface PublicRecord {
   total: number
   line: string
   completedAt: number
-  emotion: Emotion
+  /** Null when the service does not publish it. */
+  emotion: Emotion | null
 }
 
 export interface LocalRecord extends PublicRecord {
   gameId: string
-  actorResult: ActorResult
+  best: Scene | null
 }
 
 export function leaderboardRows(games: readonly GameRecord[]): LocalRecord[] {
@@ -115,7 +128,7 @@ export function leaderboardRows(games: readonly GameRecord[]): LocalRecord[] {
       completedAt: game.completedAt,
       emotion: actorResult.best.emotion,
       gameId: game.id,
-      actorResult,
+      best: actorResult.best,
     })),
   )
 }

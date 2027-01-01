@@ -72,3 +72,7 @@ export const emotions: readonly Emotion[] = [
 export function emotionIcon(emotion: Emotion): string {
   return `/design/emotions/${emotion.id}.svg`
 }
+
+export function findEmotion(name: string): Emotion | null {
+  return emotions.find(emotion => emotion.name === name) ?? null
+}

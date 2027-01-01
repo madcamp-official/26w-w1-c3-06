@@ -13,8 +13,7 @@ import { Leaderboard } from './screens/Leaderboard'
 import { RecordDetail } from './screens/RecordDetail'
 import { Results } from './screens/Results'
 import { RoundScreen } from './screens/Round'
-import { indexedDbRecords } from './services/records'
-import { mockScoringService } from './services/scoring'
+import { services } from './services'
 
 const cameraPath = '/setup/camera'
 const drawPath = '/play/draw'
@@ -62,7 +61,7 @@ function Play({ session, again, home, stream, stop }: GameSessionProps & { strea
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const [gameId] = useState(() => crypto.randomUUID())
-  const { game, dispatch, remaining, seconds } = useGame(gameId, session.actors, stream, mockScoringService, indexedDbRecords)
+  const { game, dispatch, remaining, seconds, unreachable } = useGame(gameId, session.actors, stream, services.scoring, services.records)
   const phase = game.phase
 
   useEffect(() => {
@@ -81,6 +80,7 @@ function Play({ session, again, home, stream, stop }: GameSessionProps & { strea
   if (phase.kind !== 'result') {
     return <>
       <p className="sr-only" role="status" aria-atomic="true">{gameAnnouncement(game)}</p>
+      {unreachable && <p className="service-notice" role="alert">서버에 연결하지 못했습니다. 이 게임은 점수와 기록이 남지 않을 수 있습니다.</p>}
       {destination === drawPath ? <DrawScreen game={game} seconds={seconds} connected={stream !== null} spin={() => {
         dispatch({ type: 'draw', draw: drawGame(), now: performance.now() })
       }} /> : <RoundScreen game={game} stream={stream} seconds={seconds} remaining={remaining} />}
@@ -129,8 +129,8 @@ export function App() {
         setSession({ id: crypto.randomUUID(), actors })
         navigate({ pathname: cameraPath, search })
       }} />} />
-      <Route path="/leaderboard" element={<Leaderboard repository={indexedDbRecords} />} />
-      <Route path="/leaderboard/:id" element={<RecordDetail key={pathname} repository={indexedDbRecords} />} />
+      <Route path="/leaderboard" element={<Leaderboard repository={services.records} />} />
+      <Route path="/leaderboard/:id" element={<RecordDetail key={pathname} repository={services.records} />} />
       <Route path="*" element={<Navigate to={{ pathname: '/', search }} replace />} />
     </Routes>
   )
