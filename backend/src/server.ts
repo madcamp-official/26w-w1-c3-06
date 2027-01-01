@@ -1,14 +1,26 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import type { FastifyServerOptions } from 'fastify'
 import { buildApp } from './app.js'
 import { loadConfig } from './config.js'
 import { runMigrations } from './db/migrate.js'
 import { createPool } from './db/pool.js'
 
-export async function startServer(): Promise<void> {
-  const config = loadConfig()
+export interface StartServerOptions {
+  readonly env?: NodeJS.ProcessEnv
+  readonly logger?: FastifyServerOptions['logger']
+}
+
+export interface StartedServer {
+  readonly address: string
+  close(): Promise<void>
+}
+
+export async function startServer(options: StartServerOptions = {}): Promise<StartedServer> {
+  const config = loadConfig(options.env)
   const pool = createPool(config.databaseUrl)
   let shuttingDown = false
+  let handleSignal: ((signal: NodeJS.Signals) => void) | null = null
 
   let closeResources = async (): Promise<void> => {
     await pool.end()
@@ -17,9 +29,14 @@ export async function startServer(): Promise<void> {
   try {
     await runMigrations(pool)
 
-    const { app, scoringQueue } = buildApp({ config, pool })
+    const { app, scoringQueue, storage } = buildApp({ config, pool, logger: options.logger })
 
     closeResources = async (): Promise<void> => {
+      if (handleSignal) {
+        process.off('SIGINT', handleSignal)
+        process.off('SIGTERM', handleSignal)
+        handleSignal = null
+      }
       let firstError: unknown
       try {
         await app.close()
@@ -41,7 +58,7 @@ export async function startServer(): Promise<void> {
       }
     }
 
-    const handleSignal = (signal: NodeJS.Signals): void => {
+    handleSignal = (signal: NodeJS.Signals): void => {
       if (shuttingDown) {
         return
       }
@@ -60,8 +77,17 @@ export async function startServer(): Promise<void> {
     process.once('SIGINT', handleSignal)
     process.once('SIGTERM', handleSignal)
 
+    const cleanedTemps = await storage.cleanupStaleTemps()
+    if (cleanedTemps > 0) {
+      app.log.info({ cleanedTemps }, 'Cleaned stale temporary media files')
+    }
+
     await scoringQueue.recoverPending()
-    await app.listen({ host: config.host, port: config.port })
+    const address = await app.listen({ host: config.host, port: config.port })
+    return {
+      address,
+      close: closeResources,
+    }
   } catch (err) {
     await closeResources().catch(() => undefined)
     throw err

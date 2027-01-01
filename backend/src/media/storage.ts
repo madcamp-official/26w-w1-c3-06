@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, open, rename, rm, unlink, type FileHandle } from 'node:fs/promises'
+import { mkdir, open, readdir, rename, rm, unlink, type FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import type { Readable } from 'node:stream'
 import { AppError } from '../errors.js'
@@ -104,6 +104,13 @@ export class MediaStorage {
         size += chunk.length
       }
 
+      if (stream.errored) {
+        throw stream.errored
+      }
+      if (!stream.readableEnded) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Upload stream ended prematurely')
+      }
+
       await handle.close()
       handle = null
 
@@ -146,6 +153,24 @@ export class MediaStorage {
         throw err
       }
     }
+  }
+
+  async cleanupStaleTemps(): Promise<number> {
+    const tmpDir = path.join(this.rootDir, '.tmp')
+    let entries: string[]
+    try {
+      entries = await readdir(tmpDir)
+    } catch (err) {
+      if (isEnoent(err)) {
+        return 0
+      }
+      throw err
+    }
+
+    for (const entry of entries) {
+      await rm(path.join(tmpDir, entry), { recursive: true, force: true })
+    }
+    return entries.length
   }
 
   async removeGameDir(gameId: string): Promise<void> {
