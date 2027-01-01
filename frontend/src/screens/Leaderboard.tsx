@@ -5,14 +5,14 @@ import type { GameRecord } from '../game/machine'
 import { rank } from '../game/results'
 import { leaderboardRows, publicLeaderboard, type LocalRecord, type PublicRecord, type RecordRepository } from '../services/records'
 import { Button } from '../ui/Controls'
-import { NumberArt, Stage } from '../ui/Stage'
+import { Stage, stageAsset } from '../ui/Stage'
 import { SceneVideo } from '../ui/Video'
 import styles from './Leaderboard.module.css'
 
 export const shortDate = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' })
 const curious = emotions.find(emotion => emotion.name === '궁금')!
 
-function isLocal(row: PublicRecord): row is LocalRecord { return "gameId" in row }
+function isLocal(row: PublicRecord): row is LocalRecord { return 'gameId' in row }
 
 
 export function Leaderboard({ repository }: { repository: RecordRepository }) {
@@ -65,7 +65,7 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
                     {local ? <SceneVideo scene={local.actorResult.best} /> : <img src={emotionIcon(item.emotion)} alt={item.emotion.name} />}
                   </div>
                   <div className={styles.podiumMeta}>
-                    <NumberArt value={place} />
+                    <img src={stageAsset(`podium-${place}`)} alt="" />
                     <span className={styles.srOnly}>{place}위</span>
                     <strong>{item.name}</strong><b>{item.total}점</b>
                     <p>{item.line} · {shortDate.format(item.completedAt)}</p>
