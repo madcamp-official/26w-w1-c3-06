@@ -31,7 +31,7 @@ export function Best({ record, again, home }: { record: GameRecord; again: () =>
   return (
     <Stage screen="best" color={item.emotion.color}>
       <figure className={styles.bestVideo}>
-        <div><SceneVideo scene={item} play controls /></div>
+        <div><SceneVideo scene={item} play muted={false} mirror={false} /></div>
         <figcaption><strong>{record.line}</strong><span>다시 재생 중</span></figcaption>
       </figure>
       <section className={styles.bestInfo}>

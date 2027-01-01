@@ -14,11 +14,12 @@ export function CameraVideo({ stream }: { stream: MediaStream | null }) {
   return <video ref={video} className={styles.mirrored} autoPlay muted playsInline aria-label="카메라 미리보기" />
 }
 
-export function SceneVideo({ scene, play = false, controls = false, muted = true }: {
+export function SceneVideo({ scene, play = false, controls = false, muted = true, mirror = !controls }: {
   scene?: Scene
   play?: boolean
   controls?: boolean
   muted?: boolean
+  mirror?: boolean
 }) {
   const video = useRef<HTMLVideoElement>(null)
   const [blocked, setBlocked] = useState(false)
@@ -33,7 +34,7 @@ export function SceneVideo({ scene, play = false, controls = false, muted = true
       void element.play().then(() => {
         if (active) setBlocked(false)
       }).catch(() => {
-        if (!muted && active) {
+        if (!muted && controls && active) {
           element.muted = true
           void element.play().catch(() => { if (active) setBlocked(true) })
         } else if (active) setBlocked(true)
@@ -46,13 +47,14 @@ export function SceneVideo({ scene, play = false, controls = false, muted = true
       element.load()
       URL.revokeObjectURL(url)
     }
-  }, [blob, play, muted])
+  }, [blob, play, muted, controls])
 
   if (!blob) return <div className={styles.placeholder} aria-label="녹화 영상 없음" />
   return (
     <div className={styles.player}>
       <video
-        ref={video} muted={muted} playsInline loop={play} controls={controls} preload="auto"
+        ref={video} className={mirror ? styles.mirrored : undefined}
+        muted={muted} playsInline loop={play} controls={controls} preload="auto"
         aria-label="녹화 영상"
         onTimeUpdate={event => {
           const element = event.currentTarget
@@ -63,7 +65,10 @@ export function SceneVideo({ scene, play = false, controls = false, muted = true
       />
       {blocked && play && !controls && (
         <button type="button" className={styles.play} aria-label="영상 재생" onClick={() => {
-          void video.current?.play().then(() => setBlocked(false)).catch(() => undefined)
+          const element = video.current
+          if (!element) return
+          element.muted = muted
+          void element.play().then(() => setBlocked(false)).catch(() => undefined)
         }}>▶</button>
       )}
     </div>
