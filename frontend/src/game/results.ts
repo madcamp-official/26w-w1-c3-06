@@ -31,3 +31,8 @@ export function actorResults(record: GameRecord): ActorResult[] {
     }
   })
 }
+
+/** Overall places. Among equal totals, whoever finished first comes first. */
+export function standings(record: GameRecord) {
+  return rank(actorResults(record).sort((a, b) => a.lastTake - b.lastTake), result => result.total)
+}
