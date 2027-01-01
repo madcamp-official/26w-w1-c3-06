@@ -17,6 +17,8 @@ import type { RouteContext } from './routes/context.js'
 import { registerDeviceRoutes } from './routes/devices.js'
 import { registerGameRoutes } from './routes/games.js'
 import { registerHealthRoutes } from './routes/health.js'
+import { registerLeaderboardRoutes } from './routes/leaderboard.js'
+import { registerMediaRoutes } from './routes/media.js'
 import { registerPerformanceRoutes } from './routes/performances.js'
 import { MockScorer } from './scoring/mock-scorer.js'
 import { ScoringQueue } from './scoring/queue.js'
@@ -197,6 +199,8 @@ export function buildApp(options: BuildAppOptions): BuiltApp {
   registerDeviceRoutes(app, ctx)
   registerGameRoutes(app, ctx)
   registerPerformanceRoutes(app, ctx)
+  registerMediaRoutes(app, ctx)
+  registerLeaderboardRoutes(app, ctx)
 
   return { app, scoringQueue, storage }
 }
