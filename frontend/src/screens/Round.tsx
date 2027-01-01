@@ -30,11 +30,12 @@ function RoundHeader({ line, emotions, round }: { line: string; emotions: readon
       <h1 style={{ fontSize: lineSize }}>{line}</h1>
       <ol aria-label="감정 진행">
         {emotions.map((emotion, index) => (
-          <li key={emotion.id} aria-current={index === round ? 'step' : undefined} style={index === round
+          <li key={emotion.id} data-done={index < round} aria-current={index === round ? 'step' : undefined} style={index === round
             ? { background: emotion.color, color: stageInk(emotion.color) }
             : undefined}>
             <img src={emotionIcon(emotion)} alt="" />
             <span>{emotion.name}</span>
+            {index < round && <b className={styles.done} aria-label="완료">✓</b>}
           </li>
         ))}
       </ol>
@@ -61,7 +62,7 @@ export function RoundScreen({ game, stream, seconds, remaining }: {
         <h1 className={styles.emotionName} style={{ '--emotion-font': emotion.name.length > 5 ? '92px' : '150px' } as CSSProperties}>{emotion.name}</h1>
         <p className={styles.introLine}>{draw.line}</p>
         <img className={styles.bigEmotion} src={emotionIcon(emotion)} alt="" />
-        <p className={styles.first}>{actor.name}부터 시작합니다</p>
+        <p className={styles.first}>{round > 0 ? '이번에는 ' : ''}{actor.name}부터 시작합니다</p>
         <Order actors={order} turn={0} phase="intro" />
       </Stage>
     )

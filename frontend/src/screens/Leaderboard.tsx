@@ -9,7 +9,7 @@ import { Stage, stageAsset } from '../ui/Stage'
 import { SceneVideo } from '../ui/Video'
 import styles from './Leaderboard.module.css'
 
-export const shortDate = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' })
+const shortDate = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' })
 const curious = emotions.find(emotion => emotion.name === '궁금')!
 
 function isLocal(row: PublicRecord): row is LocalRecord { return 'gameId' in row }

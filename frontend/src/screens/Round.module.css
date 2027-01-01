@@ -17,6 +17,9 @@
 .header ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; margin: 8px 0 0; list-style: none; gap: 14px; }
 .header li { min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #ffffff22; color: white; border-radius: 10px; padding: 6px 8px; font-weight: 850; line-height: 1.1; font-size: 19px; word-break: keep-all; overflow-wrap: anywhere; }
 .header img { width: 30px; height: 30px; flex: 0 0 auto; }
+.header li[data-done='true'] { color: var(--on-stage-muted); }
+.header li[data-done='true'] img { opacity: .7; }
+.done { flex: 0 0 auto; font-size: 17px; }
 .take { position: absolute; top: 136px; left: 56px; width: 892px; height: 640px; padding: 12px; background: var(--raised); border-radius: 20px; }
 .camera { position: relative; height: 548px; overflow: hidden; border-radius: 12px; }
 .nextCamera { height: 616px; }
