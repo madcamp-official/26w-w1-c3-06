@@ -77,20 +77,16 @@ describe('RateLimiter', () => {
     expect(limiter.size).toBe(1)
   })
 
-  it('exports default rate limit rules for all protected scopes', () => {
-    const scopes = Object.keys(DEFAULT_RATE_LIMITS).sort()
-    expect(scopes).toEqual([
-      'devices:ip',
-      'games:device',
-      'games:ip',
-      'rescore:device',
-      'rescore:ip',
-      'uploads:device',
-      'uploads:ip',
-    ])
-    for (const rule of Object.values(DEFAULT_RATE_LIMITS)) {
-      expect(rule.max).toBeGreaterThan(0)
-      expect(rule.windowMs).toBeGreaterThan(0)
-    }
+  it('exports default rate limit rules with relaxed per-IP limits and preserved per-device limits', () => {
+    const fifteenMinutesMs = 15 * 60 * 1000
+    expect(DEFAULT_RATE_LIMITS).toEqual({
+      'devices:ip': { max: 200, windowMs: fifteenMinutesMs },
+      'games:ip': { max: 300, windowMs: fifteenMinutesMs },
+      'games:device': { max: 30, windowMs: fifteenMinutesMs },
+      'uploads:ip': { max: 4000, windowMs: fifteenMinutesMs },
+      'uploads:device': { max: 120, windowMs: fifteenMinutesMs },
+      'rescore:ip': { max: 300, windowMs: fifteenMinutesMs },
+      'rescore:device': { max: 30, windowMs: fifteenMinutesMs },
+    })
   })
 })

@@ -19,12 +19,12 @@ const FIFTEEN_MINUTES_MS = 15 * 60 * 1000
 const DEFAULT_PRUNE_INTERVAL_MS = 60 * 1000
 
 export const DEFAULT_RATE_LIMITS = {
-  'devices:ip': { max: 20, windowMs: FIFTEEN_MINUTES_MS },
-  'games:ip': { max: 60, windowMs: FIFTEEN_MINUTES_MS },
+  'devices:ip': { max: 200, windowMs: FIFTEEN_MINUTES_MS },
+  'games:ip': { max: 300, windowMs: FIFTEEN_MINUTES_MS },
   'games:device': { max: 30, windowMs: FIFTEEN_MINUTES_MS },
-  'uploads:ip': { max: 240, windowMs: FIFTEEN_MINUTES_MS },
+  'uploads:ip': { max: 4000, windowMs: FIFTEEN_MINUTES_MS },
   'uploads:device': { max: 120, windowMs: FIFTEEN_MINUTES_MS },
-  'rescore:ip': { max: 60, windowMs: FIFTEEN_MINUTES_MS },
+  'rescore:ip': { max: 300, windowMs: FIFTEEN_MINUTES_MS },
   'rescore:device': { max: 30, windowMs: FIFTEEN_MINUTES_MS },
 } as const satisfies Record<string, RateLimitRule>
 
