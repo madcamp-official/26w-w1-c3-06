@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { emotions } from '../game/emotions'
 import { ApiError, type ApiClient } from './api/client'
 import type { ApiGame, ApiPerformance } from './api/types'
+import { rateScene } from './scoring'
 import { serverServices } from './server'
 
 const actors = [{ id: 'a', name: '지우' }, { id: 'b', name: '하람' }]
@@ -42,6 +43,19 @@ it('creates the game once, uploads a plain MIME type, and waits for the score', 
   const posts = request.mock.calls.filter(([path]) => path === '/games')
   expect(posts).toHaveLength(1)
   expect(posts[0][1]?.json).toMatchObject({ players: actors, emotions: start.emotions.map(item => item.name) })
+})
+
+it('keeps waiting for a score that needs a second attempt on the server', async () => {
+  const startedAt = Date.now()
+  const { scoring } = connect((path, method) => {
+    if (path === '/games') return {}
+    if (method === 'PUT') return performance()
+    return game([Date.now() - startedAt < 65_000 ? performance({ status: 'scoring' }) : performance({ status: 'scored', score: 91, comment: '좋아요' })])
+  })
+  await scoring.begin?.(start)
+  const result = rateScene(scoring, { ...take, video: new Blob(['x'], { type: 'video/webm' }) }, new AbortController().signal)
+  await vi.advanceTimersByTimeAsync(70_000)
+  await expect(result).resolves.toMatchObject({ score: 91 })
 })
 
 it('creates the game again with the next take after a failed start', async () => {

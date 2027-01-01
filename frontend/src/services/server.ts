@@ -84,7 +84,8 @@ export function serverServices(client: ApiClient, { sharing = false } = {}): Ser
   }
 
   const scoring: ScoringService = {
-    timeoutMs: 60_000,
+    // The server may use two 30-second attempts, plus the upload and the wait in its queue.
+    timeoutMs: 90_000,
     async begin(game) {
       starts.set(game.id, game)
       await create(game.id)
