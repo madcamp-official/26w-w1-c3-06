@@ -23,6 +23,7 @@ import { registerMediaRoutes } from './routes/media.js'
 import { registerPerformanceRoutes } from './routes/performances.js'
 import {
   GEMINI_RETRY_DELAY_MS,
+  GEMINI_SAMPLE_DEADLINE_MS,
   GEMINI_TIMEOUT_MS,
   GeminiScorer,
 } from './scoring/gemini-scorer.js'
@@ -160,7 +161,17 @@ function toFastifyTrustProxy(value: boolean | number): FastifyServerOptions['tru
   return (_address: string, hop: number) => hop < value
 }
 
-function createScorer(config: AppConfig): Scorer {
+function computeGeminiSampleDeadlineMs(effectiveTimeoutMs: number): number {
+  if (effectiveTimeoutMs === GEMINI_TIMEOUT_MS) {
+    return GEMINI_SAMPLE_DEADLINE_MS
+  }
+  return Math.max(
+    1,
+    effectiveTimeoutMs - Math.min(3_000, Math.max(1, Math.floor(effectiveTimeoutMs * 0.2))),
+  )
+}
+
+function createScorer(config: AppConfig, sampleDeadlineMs: number): Scorer {
   if (config.scorer === 'gemini') {
     if (!config.geminiApiKey) {
       throw new ConfigError('GEMINI_API_KEY is required when SCORER is "gemini"')
@@ -168,6 +179,8 @@ function createScorer(config: AppConfig): Scorer {
     return new GeminiScorer({
       apiKey: config.geminiApiKey,
       model: config.geminiModel,
+      samples: config.geminiSamples,
+      sampleDeadlineMs,
     })
   }
   return new MockScorer()
@@ -181,7 +194,10 @@ export function buildApp(options: BuildAppOptions): BuiltApp {
   })
 
   const storage = new MediaStorage(options.config.mediaDir)
-  const scorer = options.scorer ?? createScorer(options.config)
+  const effectiveGeminiTimeoutMs = options.scoringQueueOptions?.timeoutMs ?? GEMINI_TIMEOUT_MS
+  const scorer =
+    options.scorer ??
+    createScorer(options.config, computeGeminiSampleDeadlineMs(effectiveGeminiTimeoutMs))
   const rateLimiter = options.rateLimiter ?? new RateLimiter()
   const rateLimits: RateLimitConfig = {
     ...DEFAULT_RATE_LIMITS,

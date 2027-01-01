@@ -13,7 +13,11 @@ import {
   type ScorerKind,
 } from '../../src/contracts.js'
 import type { RateLimitConfig, RateLimiter } from '../../src/rate-limit.js'
-import { DEFAULT_GEMINI_MODEL } from '../../src/scoring/gemini-scorer.js'
+import {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_GEMINI_SAMPLES,
+  type GeminiSamples,
+} from '../../src/scoring/gemini-scorer.js'
 import { MockScorer } from '../../src/scoring/mock-scorer.js'
 import type { Scorer } from '../../src/scoring/scorer.js'
 
@@ -200,6 +204,7 @@ export interface CreateTestAppOptions {
   readonly scorerKind?: ScorerKind
   readonly geminiApiKey?: string
   readonly geminiModel?: string
+  readonly geminiSamples?: GeminiSamples
   readonly dailyScoringLimit?: number
   readonly publicLeaderboardIncludeMock?: boolean
   readonly trustProxy?: boolean | number
@@ -238,6 +243,7 @@ export async function createTestApp(options: CreateTestAppOptions): Promise<Test
     scorer: options.scorerKind ?? options.scorer?.kind ?? 'mock',
     geminiApiKey: options.geminiApiKey,
     geminiModel: options.geminiModel ?? DEFAULT_GEMINI_MODEL,
+    geminiSamples: options.geminiSamples ?? DEFAULT_GEMINI_SAMPLES,
     publicLeaderboardIncludeMock: options.publicLeaderboardIncludeMock ?? false,
     dailyScoringLimit: options.dailyScoringLimit ?? 500,
     trustProxy: options.trustProxy ?? false,
