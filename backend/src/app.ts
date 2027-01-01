@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastif
 import type { Pool } from 'pg'
 import { ZodError } from 'zod'
 import type { AppConfig } from './config.js'
+import { codePointLength } from './contracts.js'
 import { AppError, formatErrorBody } from './errors.js'
 import { redactMediaSignatureFromUrl } from './media/signing.js'
 import { MediaStorage } from './media/storage.js'
@@ -88,16 +89,6 @@ function buildLoggerOption(
   }
 }
 
-function countCodePoints(value: string): number {
-  let count = 0
-  for (let i = 0; i < value.length; ) {
-    const cp = value.codePointAt(i)
-    i += cp !== undefined && cp > 0xffff ? 2 : 1
-    count += 1
-  }
-  return count
-}
-
 function truncateCodePoints(value: string, maxChars: number): string {
   let codePoints = 0
   let cutIndex = 0
@@ -135,7 +126,7 @@ export function formatZodError(err: ZodError): string {
 
   if (remaining > 0) {
     const suffix = `; and ${remaining} more issue(s)`
-    if (countCodePoints(joined) + countCodePoints(suffix) <= MAX_VALIDATION_MESSAGE_CHARS) {
+    if (codePointLength(joined) + codePointLength(suffix) <= MAX_VALIDATION_MESSAGE_CHARS) {
       return `${joined}${suffix}`
     }
   }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { ZodError } from 'zod'
 import {
+  codePointLength,
   createGameRequestSchema,
   deviceLeaderboardItemSchema,
   deviceLeaderboardResponseSchema,
@@ -220,5 +221,69 @@ describe('Zod v4 contract schemas', () => {
       expect(result.error.issues.some((issue) => issue.path[0] === 'players')).toBe(true)
     }
     expect(elapsedMs).toBeLessThan(1000)
+  })
+
+  it('measures string bounds by Unicode code points across request and response schemas', () => {
+    expect(codePointLength('')).toBe(0)
+    expect(codePointLength('hello')).toBe(5)
+    expect(codePointLength('안녕')).toBe(2)
+    expect(codePointLength('🎭'.repeat(35))).toBe(35)
+    expect('🎭'.repeat(35).length).toBe(70)
+
+    const validEmojiReq = makeValidGameRequest({
+      line: `  ${'🎬'.repeat(200)}  `,
+      emotions: [
+        `  ${'😀'.repeat(40)}  `,
+        '😢'.repeat(40),
+        '😡'.repeat(40),
+        '😱'.repeat(40),
+      ],
+      players: [
+        { id: randomUUID(), name: `  ${'😀'.repeat(16)}  ` },
+        { id: randomUUID(), name: '정우' },
+        { id: randomUUID(), name: '민수' },
+      ],
+      consentVersion: `  ${'📜'.repeat(32)}  `,
+    })
+    const parsed = createGameRequestSchema.parse(validEmojiReq)
+    expect(parsed.line).toBe('🎬'.repeat(200))
+    expect(parsed.emotions[0]).toBe('😀'.repeat(40))
+    expect(parsed.players[0]?.name).toBe('😀'.repeat(16))
+    expect(parsed.consentVersion).toBe('📜'.repeat(32))
+
+    expect(
+      performanceResponseSchema.safeParse(makeValidPerformance({ comment: '🎭'.repeat(35) }))
+        .success,
+    ).toBe(true)
+    expect(
+      performanceResponseSchema.safeParse(makeValidPerformance({ comment: '🎭'.repeat(36) }))
+        .success,
+    ).toBe(false)
+
+    expect(
+      createGameRequestSchema.safeParse(makeValidGameRequest({ line: '🎬'.repeat(201) })).success,
+    ).toBe(false)
+    expect(
+      createGameRequestSchema.safeParse(
+        makeValidGameRequest({
+          emotions: ['😡'.repeat(41), '기쁨', '슬픔', '놀람'],
+        }),
+      ).success,
+    ).toBe(false)
+    expect(
+      createGameRequestSchema.safeParse(
+        makeValidGameRequest({
+          players: [
+            { id: randomUUID(), name: '😀'.repeat(17) },
+            { id: randomUUID(), name: '정우' },
+            { id: randomUUID(), name: '민수' },
+          ],
+        }),
+      ).success,
+    ).toBe(false)
+    expect(
+      createGameRequestSchema.safeParse(makeValidGameRequest({ consentVersion: '📜'.repeat(33) }))
+        .success,
+    ).toBe(false)
   })
 })
