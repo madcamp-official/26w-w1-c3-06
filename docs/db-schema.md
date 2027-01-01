@@ -224,7 +224,7 @@ UTC 날짜별 채점 요청 누적 횟수를 관리하는 운영 테이블입니
 - 누락 라운드 기록(`PUT .../rounds/:round/missing`): `games` 행에 `FOR UPDATE` 잠금을 잡고 `performances` 삽입 후 `finalizeGameIfReady`를 호출합니다.
 - 재채점 요청(`POST /api/games/:gameId/rescore`): `games` 행에 `FOR UPDATE` 잠금을 잡은 뒤 실패한 `performances`를 조회해 할당량을 예약하고 `pending`으로 되돌립니다.
 - 채점 결과 저장 및 게임 완료(`ScoringQueue.persistScored`, `finalizeGameIfReady`): `games` 행에 `FOR UPDATE` 잠금을 잡은 뒤 `performances`를 `scored`로 갱신합니다. 모든 연기(`player_count * 4`)가 `scored`에 도달하면 같은 트랜잭션 안에서 `players.total_score`와 `players.final_rank`를 계산하고 `games.status`를 `'completed'`로 바꿉니다.
-- 게임 삭제(`DELETE /api/games/:gameId`): `scoringQueue.cancelGame`으로 대기 및 진행 중인 채점을 중단한 뒤 `DELETE FROM games`로 행 잠금을 획득해 `ON DELETE CASCADE`로 `players`와 `performances`를 함께 지우고 미디어 디렉터리를 정리합니다.
+- 게임 삭제(`DELETE /api/games/:gameId`): `scoringQueue.cancelGame`으로 대기 및 진행 중인 채점을 중단한 뒤 `DELETE FROM games`로 행 잠금을 획득해 `ON DELETE CASCADE`로 `players`와 `performances`를 함께 지우고 미디어 디렉터리를 정리합니다. DB 커밋 뒤 디스크 정리 전에 장애가 나더라도 다음 서버 시작 시 `games` 테이블에 없는 `<MEDIA_DIR>/games/<UUID>` 디렉터리를 삭제합니다. UUID 형식이 아닌 항목은 유지합니다.
 
 ### 마이그레이션 전략
 

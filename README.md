@@ -381,7 +381,7 @@ npm run build
 
 #### 백엔드 실행 방법
 
-Node.js 22와 PostgreSQL 16을 사용합니다. 먼저 개발용 PostgreSQL을 실행합니다.
+Node.js 22와 PostgreSQL 16을 사용합니다. 먼저 개발용 PostgreSQL을 실행합니다. `backend/compose.dev.yaml`은 PostgreSQL 포트를 호스트 루프백 주소(`127.0.0.1:5432`)에만 바인딩합니다.
 
 ```bash
 docker compose -f backend/compose.dev.yaml up -d
@@ -400,7 +400,7 @@ npm run migrate
 npm run dev
 ```
 
-서버는 시작 시 마이그레이션을 자동 적용하고 `<MEDIA_DIR>/.tmp`의 잔여 임시 업로드 파일을 정리한 뒤 기본 주소 `http://localhost:3000`에서 요청을 받습니다. 검증 명령은 다음과 같습니다.
+서버는 시작 시 마이그레이션을 자동 적용합니다. 이어서 `<MEDIA_DIR>/.tmp`의 잔여 임시 업로드 파일과 `games` 테이블에 없는 고아 `<MEDIA_DIR>/games/<UUID>` 디렉터리를 정리한 뒤 기본 주소 `http://localhost:3000`에서 요청을 받습니다. UUID 형식이 아닌 항목은 유지합니다. 검증 명령은 다음과 같습니다.
 
 ```bash
 npm test

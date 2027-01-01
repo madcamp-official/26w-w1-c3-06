@@ -50,12 +50,12 @@
 
 | 범위 키 | 대상 엔드포인트 | 제한 (15분당) |
 |---|---|---|
-| `devices:ip` | `POST /api/devices` | IP당 20회 |
-| `games:ip` | `POST /api/games` | IP당 60회 |
+| `devices:ip` | `POST /api/devices` | IP당 200회 |
+| `games:ip` | `POST /api/games` | IP당 300회 |
 | `games:device` | `POST /api/games` | 기기당 30회 |
-| `uploads:ip` | `PUT .../rounds/:round`, `PUT .../rounds/:round/missing` | IP당 240회 |
+| `uploads:ip` | `PUT .../rounds/:round`, `PUT .../rounds/:round/missing` | IP당 4000회 |
 | `uploads:device` | `PUT .../rounds/:round`, `PUT .../rounds/:round/missing` | 기기당 120회 |
-| `rescore:ip` | `POST /api/games/:gameId/rescore` | IP당 60회 |
+| `rescore:ip` | `POST /api/games/:gameId/rescore` | IP당 300회 |
 | `rescore:device` | `POST /api/games/:gameId/rescore` | 기기당 30회 |
 
 상태 폴링에 쓰는 `GET /api/games/:gameId`는 빈도 제한에서 제외됩니다. `GET /api/health`, `GET /api/leaderboard`, 서명 URL 발급, 서명 미디어 스트리밍, `DELETE /api/games/:gameId`도 빈도 제한을 적용하지 않습니다.
@@ -67,6 +67,12 @@
 - 실제 예약은 DB 트랜잭션 안에서 `daily_scoring_usage` 테이블을 원자적으로 증가시켜 처리합니다.
 - `PUT .../rounds/:round/missing`은 채점을 실행하지 않으므로 한도를 차감하지 않습니다.
 - `DELETE /api/games/:gameId`로 게임을 삭제해도 당일 사용한 할당량은 복구되지 않습니다.
+
+### 채점 점수 계산
+
+- 채점기가 반환하는 원점수 `face`, `voice`, `acting`은 `0` 이상 `10` 이하의 유한한 실수여야 합니다.
+- 각 항목은 가중치를 먼저 곱한 뒤 반올림(`Math.round(raw * weight)`)합니다. `faceScore = Math.round(face * 5)`(0~50), `voiceScore = Math.round(voice * 3)`(0~30), `actingScore = Math.round(acting * 2)`(0~20)이며 합계 `score`는 세 점수의 합(0~100)입니다.
+- 한줄평(`comment`)은 앞뒤 공백을 제거한 뒤 최대 35개의 유니코드 코드 포인트로 자릅니다.
 
 ### 로그 마스킹 정책
 
@@ -221,7 +227,7 @@ Fastify Pino 로거는 `req.headers.authorization`, `*.token`, `*.sig`, `*.signa
   - 멀티파트 파일은 전체 본문을 메모리에 적재하지 않고 `<MEDIA_DIR>/.tmp/<uuid>.part`로 스트리밍 저장합니다.
   - 앞 64바이트로 매직 바이트를 검증한 뒤 DB 트랜잭션 안에서 `<MEDIA_DIR>/games/<gameId>/...`로 원자적으로 이동(`rename`)합니다.
   - 검증 실패, 용량 초과, 또는 업로드 중 연결 끊김이 발생하면 임시 파일을 즉시 삭제합니다.
-  - 서버 시작 시 `app.listen()` 이전에 `<MEDIA_DIR>/.tmp` 안의 잔여 임시 파일을 모두 정리하며 `<MEDIA_DIR>/games/...`의 확정 파일은 유지합니다.
+  - 서버 시작 시 `app.listen()` 이전에 `<MEDIA_DIR>/.tmp` 안의 잔여 임시 파일을 정리합니다. 같은 시점에 `<MEDIA_DIR>/games/<UUID>` 중 `games` 테이블에 없는 고아 디렉터리도 삭제하며, DB에 존재하는 게임 디렉터리와 UUID 형식이 아닌 항목은 유지합니다.
 - 상태 코드:
   - `202 Accepted`: 새 연기 레코드 생성 및 채점 큐 등록 완료
   - `200 OK`: 해당 `(playerId, round)` 레코드가 이미 존재할 때 기존 레코드 반환 (멱등)
@@ -574,4 +580,5 @@ Content-Length: 65536
 - 동시성 안전성:
   - 삭제 전 `ScoringQueue.cancelGame(gameId)`를 호출해 대기 중인 작업을 큐에서 제거하고 진행 중인 채점의 `AbortController`를 중단합니다.
   - `DELETE FROM games`는 진행 중인 업로드의 `FOR SHARE` 잠금이나 채점 저장의 `FOR UPDATE` 잠금이 끝난 뒤 실행되며, `ON DELETE CASCADE`로 하위 `players`와 `performances`를 함께 삭제합니다.
+  - DB 삭제 이후 디스크 디렉터리 제거가 중단되더라도 다음 서버 시작 시 `games` 테이블에 없는 `<MEDIA_DIR>/games/<UUID>` 디렉터리를 자동 정리합니다. UUID 형식이 아닌 항목은 건드리지 않습니다.
   - 삭제 후에도 `daily_scoring_usage`의 당일 카운트는 감소하지 않습니다.
