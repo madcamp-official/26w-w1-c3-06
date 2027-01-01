@@ -17,7 +17,8 @@
     "matter-js": "0.20.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "react-router": "7.13.0"
+    "react-router": "7.13.0",
+    "uqr": "0.1.2"
   },
   "devDependencies": {
     "@eslint/js": "9.39.4",

@@ -1,14 +1,13 @@
 import type { CSSProperties } from 'react'
 import type { GameRecord } from '../game/machine'
-import { actorResults, rank, sceneScore } from '../game/results'
+import { rank, sceneScore, standings } from '../game/results'
 import { Button } from '../ui/Controls'
 import { Stage, stageAsset } from '../ui/Stage'
 import { SceneVideo } from '../ui/Video'
 import styles from './Finale.module.css'
 
 export function Winner({ record, next }: { record: GameRecord; next: () => void }) {
-  const standings = rank(actorResults(record).sort((a, b) => a.lastTake - b.lastTake), result => result.total)
-  const [winner, ...others] = standings
+  const [winner, ...others] = standings(record)
   const name = winner.item.actor.name
   return (
     <Stage title="종합 1위" screen="winner">
@@ -26,7 +25,7 @@ export function Winner({ record, next }: { record: GameRecord; next: () => void 
   )
 }
 
-export function Best({ record, again, home }: { record: GameRecord; again: () => void; home: () => void }) {
+export function Best({ record, again, share, home }: { record: GameRecord; again: () => void; share: () => void; home: () => void }) {
   const { item } = rank(record.scenes, sceneScore)[0]
   const name = record.actors.find(candidate => candidate.id === item.actorId)?.name ?? ''
   return (
@@ -42,7 +41,10 @@ export function Best({ record, again, home }: { record: GameRecord; again: () =>
         <p>{item.round + 1}라운드 {item.emotion.name}</p>
         <div className={styles.bestActions}>
           <Button onClick={again}>한 번 더 하기</Button>
-          <Button size="compact" tone="raised" onClick={home}>처음으로</Button>
+          <div>
+            <Button size="compact" tone="raised" onClick={share}>공유하기</Button>
+            <Button size="compact" tone="raised" onClick={home}>처음으로</Button>
+          </div>
         </div>
       </section>
     </Stage>
