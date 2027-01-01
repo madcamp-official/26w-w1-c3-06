@@ -20,7 +20,7 @@
 .bestInfo { position: absolute; left: 804px; right: 56px; top: 66px; height: 710px; }
 .bestInfo h1 { font-size: 40px; font-weight: 950; }
 .bestName, .bestScore { display: block; font-weight: 950; line-height: 1; letter-spacing: -.065em; }
-.bestName { min-height: 166px; display: flex; align-items: center; font-size: 130px; overflow-wrap: anywhere; word-break: break-word; }
+.bestName { min-height: 166px; display: flex; align-items: center; overflow-wrap: anywhere; word-break: break-word; }
 .bestScore { font-size: 108px; }
 .bestInfo p { margin-top: 22px; font-size: 28px; line-height: 1.16; font-weight: 850; }
 .bestActions { position: absolute; top: 526px; left: 0; display: grid; justify-items: start; gap: 38px; }
