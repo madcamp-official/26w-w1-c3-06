@@ -94,7 +94,7 @@ export function Home({ consent, giveConsent, begin }: {
             <div className={styles.count}>
               <strong>인원수</strong>
               <div>
-                <Button tone="light" size="compact" aria-label="인원 줄이기" disabled={count === 3} onClick={() => setCount(count - 1)}>−</Button>
+                <Button tone="light" size="compact" aria-label="인원 줄이기" disabled={count === 2} onClick={() => setCount(count - 1)}>−</Button>
                 <strong aria-live="polite">{count}명</strong>
                 <Button tone="light" size="compact" aria-label="인원 늘리기" disabled={count === 4} onClick={() => setCount(count + 1)}>+</Button>
               </div>

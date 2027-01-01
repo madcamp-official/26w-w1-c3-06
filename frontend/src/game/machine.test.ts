@@ -32,7 +32,7 @@ function rated(game: Game, actorId: string, score: number) {
 }
 
 describe('game flow', () => {
-  it.each([3, 4])('rotates %i actors through four rounds and creates one complete record', count => {
+  it.each([2, 3, 4])('rotates %i actors through four rounds and creates one complete record', count => {
     let game = opened(count)
     expect(game.phase.kind).toBe('intro')
     for (let round = 0; round < 4; round++) {
