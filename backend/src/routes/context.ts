@@ -1,5 +1,5 @@
 import type { FastifyRequest } from 'fastify'
-import type { Pool } from 'pg'
+import type { Pool, PoolClient } from 'pg'
 import { authenticateDevice } from '../auth.js'
 import type { AppConfig } from '../config.js'
 import type {
@@ -123,4 +123,22 @@ export function mapPerformanceRow(row: PerformanceRow): PerformanceResponse {
     createdAt: toIsoString(row.created_at),
     scoredAt: row.scored_at !== null ? toIsoString(row.scored_at) : null,
   }
+}
+
+export async function reserveDailyScoringQuota(
+  client: PoolClient,
+  amount: number,
+  dailyLimit: number,
+): Promise<boolean> {
+  const result = await client.query<{ count: number }>(
+    `INSERT INTO daily_scoring_usage (usage_date, count)
+     SELECT (now() AT TIME ZONE 'UTC')::date, $1::int
+     WHERE $1::int <= $2::int
+     ON CONFLICT (usage_date) DO UPDATE
+     SET count = daily_scoring_usage.count + EXCLUDED.count
+     WHERE daily_scoring_usage.count + EXCLUDED.count <= $2::int
+     RETURNING count`,
+    [amount, dailyLimit],
+  )
+  return result.rows.length > 0
 }

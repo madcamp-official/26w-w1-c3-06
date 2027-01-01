@@ -15,7 +15,9 @@ import {
 } from './rate-limit.js'
 import type { RouteContext } from './routes/context.js'
 import { registerDeviceRoutes } from './routes/devices.js'
+import { registerGameRoutes } from './routes/games.js'
 import { registerHealthRoutes } from './routes/health.js'
+import { registerPerformanceRoutes } from './routes/performances.js'
 import { MockScorer } from './scoring/mock-scorer.js'
 import { ScoringQueue } from './scoring/queue.js'
 import type { Scorer } from './scoring/scorer.js'
@@ -193,6 +195,8 @@ export function buildApp(options: BuildAppOptions): BuiltApp {
 
   registerHealthRoutes(app, ctx)
   registerDeviceRoutes(app, ctx)
+  registerGameRoutes(app, ctx)
+  registerPerformanceRoutes(app, ctx)
 
   return { app, scoringQueue, storage }
 }
