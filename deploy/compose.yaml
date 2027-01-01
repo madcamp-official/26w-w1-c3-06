@@ -8,11 +8,14 @@ x-logging: &default-logging
 
 services:
   web:
+    image: ${COMPOSE_PROJECT_NAME:-actor-challenge}-web:${WEB_IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: deploy/web.Dockerfile
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:80"
+    volumes:
+      - "${DEPLOY_STATUS_DIR:-./status}:/srv/deploy-status:ro"
     depends_on:
       api:
         condition: service_healthy
@@ -45,6 +48,7 @@ services:
           memory: 64M
 
   api:
+    image: ${COMPOSE_PROJECT_NAME:-actor-challenge}-api:${API_IMAGE_TAG:-latest}
     build:
       context: ../backend
       dockerfile: Dockerfile

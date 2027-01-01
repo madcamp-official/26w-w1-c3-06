@@ -1,0 +1,18 @@
+[Unit]
+Description=Actor Challenge automatic deployment
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=__DEPLOY_USER__
+WorkingDirectory=__REPO_DIR__
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Optional overrides for staging or custom environments:
+# Environment=ENV_FILE=__REPO_DIR__/deploy/.env.staging
+# Environment=STATE_DIR=/home/__DEPLOY_USER__/.local/state/actor-challenge-deploy/actor-challenge-staging
+# Environment=DEPLOY_BRANCH=main
+ExecStart=__REPO_DIR__/deploy/auto-deploy.sh
+TimeoutStartSec=20m
+StandardOutput=journal
+StandardError=journal
