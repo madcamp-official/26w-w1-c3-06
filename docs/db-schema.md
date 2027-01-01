@@ -1,6 +1,6 @@
 # 백엔드 DB 스키마
 
-이 문서는 `backend/migrations/001_initial.sql`에 구현된 PostgreSQL 16 스키마와 설계 근거를 정리합니다.
+이 문서는 `backend/migrations/001_initial.sql`과 `backend/migrations/002_allow_two_players.sql`에 구현된 PostgreSQL 16 스키마와 설계 근거를 정리합니다.
 
 ## ERD
 
@@ -90,7 +90,7 @@ erDiagram
 | `device_id` | `UUID` | `NOT NULL` | 없음 | `REFERENCES devices(id) ON DELETE CASCADE` | 게임을 소유한 기기 ID |
 | `line` | `TEXT` | `NOT NULL` | 없음 | `CHECK (line = btrim(line) AND char_length(line) BETWEEN 1 AND 200)` | 게임 대사 |
 | `emotions` | `TEXT[]` | `NOT NULL` | 없음 | 1차원 배열, 하한 인덱스 1, 길이 4, 각 원소 `NOT NULL` 및 트림 후 1~40자, 4개 원소 상호 중복 불가 | 1~4라운드 감정 배열 |
-| `player_count` | `SMALLINT` | `NOT NULL` | 없음 | `CHECK (player_count BETWEEN 3 AND 4)` | 참가 배우 수 |
+| `player_count` | `SMALLINT` | `NOT NULL` | 없음 | `CHECK (player_count BETWEEN 2 AND 4)` (`games_player_count_check`, `002_allow_two_players.sql`에서 3~4에서 변경) | 참가 배우 수 |
 | `status` | `TEXT` | `NOT NULL` | `'playing'` | `CHECK (status IN ('playing', 'completed'))` | 게임 진행 상태 |
 | `scorer` | `TEXT` | `NOT NULL` | 없음 | `CHECK (scorer IN ('mock', 'gemini'))` | 게임 생성 시 적용된 채점기 종류 |
 | `consent_version` | `TEXT` | `NOT NULL` | 없음 | `CHECK (consent_version = btrim(consent_version) AND char_length(consent_version) BETWEEN 1 AND 32)` | 이용 동의 약관 버전 |
@@ -177,9 +177,9 @@ UTC 날짜별 채점 요청 누적 횟수를 관리하는 운영 테이블입니
 
 ## README 초기 Supabase 스키마와의 차이
 
-`README.md`의 초기 DB 설계는 Supabase와 브라우저 직접 연동 전제를 기준으로 작성되었습니다. 현재 구현(`backend/migrations/001_initial.sql`)은 단일 VM PostgreSQL과 Fastify API 서버 구조에 맞게 다음과 같이 변경되었습니다.
+`README.md`의 초기 DB 설계는 Supabase와 브라우저 직접 연동 전제를 기준으로 작성되었습니다. 현재 구현(`backend/migrations/001_initial.sql`, `002_allow_two_players.sql`)은 단일 VM PostgreSQL과 Fastify API 서버 구조에 맞게 다음과 같이 변경되었습니다.
 
-| 항목 | README 초기 스키마 (Supabase) | 현재 백엔드 스키마 (`001_initial.sql`) |
+| 항목 | README 초기 스키마 (Supabase) | 현재 백엔드 스키마 (`001`~`002`) |
 |---|---|---|
 | 기기 인증 | `games.client_id UUID` 평문 헤더(`X-Client-Id`) 기반 | `devices` 테이블 분리, SHA-256 `token_hash` 저장, `games.device_id` FK |
 | 접근 제어 | Supabase RLS (`ENABLE ROW LEVEL SECURITY`) | RLS 제거, Fastify API에서 `device_id` 조건으로 격리 |

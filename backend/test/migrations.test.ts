@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto'
+import { copyFile, mkdtemp, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   createGameRequestSchema,
@@ -9,6 +13,10 @@ import { runMigrations } from '../src/db/migrate.js'
 import { createTestDatabase, type TestDatabase } from './helpers/pg.js'
 
 const VALID_EMOTIONS = ['기쁨', '분노', '슬픔', '놀람'] as const
+const MIGRATIONS_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../migrations',
+)
 
 async function insertDevice(db: TestDatabase, seed: string): Promise<string> {
   const tokenHash = seed.repeat(64).slice(0, 64)
@@ -101,7 +109,7 @@ describe('PostgreSQL migrations and schema constraints', () => {
 
   it('applies migrations idempotently and handles concurrent runners safely', async () => {
     const first = await runMigrations(db.pool)
-    expect(first).toEqual(['001_initial.sql'])
+    expect(first).toEqual(['001_initial.sql', '002_allow_two_players.sql'])
 
     const second = await runMigrations(db.pool)
     expect(second).toEqual([])
@@ -133,13 +141,16 @@ describe('PostgreSQL migrations and schema constraints', () => {
       insertGame(db, deviceId, { emotions: [null, '분노', '슬픔', '놀람'] }),
     ).rejects.toMatchObject({ code: '23514' })
 
-    await expect(insertGame(db, deviceId, { playerCount: 2 })).rejects.toMatchObject({
+    await expect(insertGame(db, deviceId, { playerCount: 1 })).rejects.toMatchObject({
       code: '23514',
     })
 
     await expect(insertGame(db, deviceId, { playerCount: 5 })).rejects.toMatchObject({
       code: '23514',
     })
+
+    const twoPlayerGameId = await insertGame(db, deviceId, { playerCount: 2 })
+    expect(twoPlayerGameId).toBeTruthy()
 
     await expect(insertGame(db, deviceId, { line: ' 공백 ' })).rejects.toMatchObject({
       code: '23514',
@@ -362,4 +373,129 @@ describe('PostgreSQL migrations and schema constraints', () => {
     })
     expect(perfParse.success).toBe(true)
   })
+
+  it('preserves completed 3-player and 4-player records when applying 002 on a 001-only DB', async () => {
+    const upgradeDb = await createTestDatabase({ migrate: false })
+    const only001Dir = await mkdtemp(path.join(os.tmpdir(), 'actor-party-mig-001-'))
+
+    try {
+      await copyFile(
+        path.join(MIGRATIONS_DIR, '001_initial.sql'),
+        path.join(only001Dir, '001_initial.sql'),
+      )
+
+      const initialApplied = await runMigrations(upgradeDb.pool, only001Dir)
+      expect(initialApplied).toEqual(['001_initial.sql'])
+
+      const deviceId = await insertDevice(upgradeDb, 'd')
+      await expect(insertGame(upgradeDb, deviceId, { playerCount: 2 })).rejects.toMatchObject({
+        code: '23514',
+      })
+
+      const seedCompletedGame = async (playerCount: 3 | 4, completedAt: Date) => {
+        const gameId = await insertGame(upgradeDb, deviceId, {
+          playerCount,
+          status: 'completed',
+          completedAt,
+        })
+        for (let pos = 0; pos < playerCount; pos++) {
+          const totalScore = (10 - pos) * 32
+          const playerId = await insertPlayer(upgradeDb, gameId, {
+            position: pos,
+            name: `배우${playerCount}_${pos + 1}`,
+            totalScore,
+            finalRank: pos + 1,
+          })
+          for (let round = 1; round <= 4; round++) {
+            const face = 40 - pos * 4
+            const voice = 24 - pos * 2
+            const acting = 16 - pos * 2
+            await upgradeDb.pool.query(
+              `INSERT INTO performances (
+                 player_id, round_no, status, face_score, voice_score, acting_score,
+                 comment, video_path, video_mime, model, prompt_version, scoring_duration_ms, scored_at
+               )
+               VALUES ($1, $2, 'scored', $3, $4, $5, '기존 완료 기록이에요.', $6, 'video/webm', 'mock-v1', 'v1', 15, $7)`,
+              [playerId, round, face, voice, acting, `games/${gameId}/${playerId}-${round}.webm`, completedAt],
+            )
+          }
+        }
+        return gameId
+      }
+
+      const game3Id = await seedCompletedGame(3, new Date('2026-04-16T01:00:00.000Z'))
+      const game4Id = await seedCompletedGame(4, new Date('2026-04-16T02:00:00.000Z'))
+
+      const beforeGames = (
+        await upgradeDb.pool.query('SELECT * FROM games ORDER BY created_at ASC, id ASC')
+      ).rows
+      const beforePlayers = (
+        await upgradeDb.pool.query('SELECT * FROM players ORDER BY game_id ASC, position ASC')
+      ).rows
+      const beforePerformances = (
+        await upgradeDb.pool.query('SELECT * FROM performances ORDER BY player_id ASC, round_no ASC')
+      ).rows
+      expect(beforeGames).toHaveLength(2)
+      expect(beforePlayers).toHaveLength(7)
+      expect(beforePerformances).toHaveLength(28)
+
+      const upgradeApplied = await runMigrations(upgradeDb.pool)
+      expect(upgradeApplied).toEqual(['002_allow_two_players.sql'])
+
+      const afterGames = (
+        await upgradeDb.pool.query('SELECT * FROM games ORDER BY created_at ASC, id ASC')
+      ).rows
+      const afterPlayers = (
+        await upgradeDb.pool.query('SELECT * FROM players ORDER BY game_id ASC, position ASC')
+      ).rows
+      const afterPerformances = (
+        await upgradeDb.pool.query('SELECT * FROM performances ORDER BY player_id ASC, round_no ASC')
+      ).rows
+
+      expect(afterGames).toEqual(beforeGames)
+      expect(afterPlayers).toEqual(beforePlayers)
+      expect(afterPerformances).toEqual(beforePerformances)
+      expect(afterGames.map((row: { id: string }) => row.id).sort()).toEqual(
+        [game3Id, game4Id].sort(),
+      )
+
+      const game2Id = await insertGame(upgradeDb, deviceId, { playerCount: 2 })
+      expect(game2Id).toBeTruthy()
+      await expect(insertGame(upgradeDb, deviceId, { playerCount: 1 })).rejects.toMatchObject({
+        code: '23514',
+      })
+      await expect(insertGame(upgradeDb, deviceId, { playerCount: 5 })).rejects.toMatchObject({
+        code: '23514',
+      })
+    } finally {
+      await rm(only001Dir, { recursive: true, force: true })
+      await upgradeDb.close()
+    }
+  }, 30_000)
+
+  it('fails loudly and rolls back 002 when games_player_count_check is missing', async () => {
+    const brokenDb = await createTestDatabase({ migrate: false })
+    const only001Dir = await mkdtemp(path.join(os.tmpdir(), 'actor-party-mig-missing-'))
+
+    try {
+      await copyFile(
+        path.join(MIGRATIONS_DIR, '001_initial.sql'),
+        path.join(only001Dir, '001_initial.sql'),
+      )
+      await runMigrations(brokenDb.pool, only001Dir)
+      await brokenDb.pool.query('ALTER TABLE games DROP CONSTRAINT games_player_count_check')
+
+      await expect(runMigrations(brokenDb.pool)).rejects.toMatchObject({
+        code: '42704',
+      })
+
+      const applied = await brokenDb.pool.query<{ filename: string }>(
+        'SELECT filename FROM schema_migrations ORDER BY filename ASC',
+      )
+      expect(applied.rows.map((row) => row.filename)).toEqual(['001_initial.sql'])
+    } finally {
+      await rm(only001Dir, { recursive: true, force: true })
+      await brokenDb.close()
+    }
+  }, 30_000)
 })
