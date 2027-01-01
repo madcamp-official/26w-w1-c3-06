@@ -67,7 +67,7 @@ export const createGameRequestSchema = z.object({
     }),
   players: z
     .array(createGamePlayerSchema)
-    .min(3)
+    .min(2)
     .max(4)
     .refine((players) => new Set(players.map((player) => player.id)).size === players.length, {
       message: 'Player IDs must be distinct',

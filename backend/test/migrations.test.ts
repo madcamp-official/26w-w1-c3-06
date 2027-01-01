@@ -101,7 +101,7 @@ describe('PostgreSQL migrations and schema constraints', () => {
 
   it('applies migrations idempotently and handles concurrent runners safely', async () => {
     const first = await runMigrations(db.pool)
-    expect(first).toEqual(['001_initial.sql'])
+    expect(first).toEqual(['001_initial.sql', '002_allow_two_players.sql'])
 
     const second = await runMigrations(db.pool)
     expect(second).toEqual([])
@@ -133,13 +133,16 @@ describe('PostgreSQL migrations and schema constraints', () => {
       insertGame(db, deviceId, { emotions: [null, '분노', '슬픔', '놀람'] }),
     ).rejects.toMatchObject({ code: '23514' })
 
-    await expect(insertGame(db, deviceId, { playerCount: 2 })).rejects.toMatchObject({
+    await expect(insertGame(db, deviceId, { playerCount: 1 })).rejects.toMatchObject({
       code: '23514',
     })
 
     await expect(insertGame(db, deviceId, { playerCount: 5 })).rejects.toMatchObject({
       code: '23514',
     })
+
+    const twoPlayerGameId = await insertGame(db, deviceId, { playerCount: 2 })
+    expect(twoPlayerGameId).toBeTruthy()
 
     await expect(insertGame(db, deviceId, { line: ' 공백 ' })).rejects.toMatchObject({
       code: '23514',
