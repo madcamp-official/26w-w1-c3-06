@@ -24,7 +24,8 @@
 .bestScore { font-size: 108px; }
 .bestInfo p { margin-top: 22px; font-size: 28px; line-height: 1.16; font-weight: 850; }
 .bestActions { position: absolute; top: 526px; left: 0; display: grid; justify-items: start; gap: 38px; }
-.bestActions button:first-child { min-height: 76px; padding-inline: 48px; font-size: 28px; }
+.bestActions > div { display: flex; flex-wrap: wrap; gap: 16px; }
+.bestActions > button { min-height: 76px; padding-inline: 48px; font-size: 28px; }
 @keyframes reveal { from { opacity: 0; transform: scale(.75) rotate(-3deg); } }
 @media (width < 1280px), (height < 832px) {
   .winnerTitle, .winnerVideo, .standings, .more, .bestVideo, .bestInfo, .bestActions { position: static; width: min(100%, 700px); margin: 0 auto 20px; height: auto; }
@@ -44,5 +45,5 @@
   .bestScore { font-size: 50px; }
   .bestInfo p { margin: 10px auto 20px; font-size: 20px; }
   .bestActions { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
-  .bestActions button:first-child { font-size: 21px; min-height: 52px; padding: 12px 18px; }
+  .bestActions > button { font-size: 21px; min-height: 52px; padding: 12px 18px; }
 }
