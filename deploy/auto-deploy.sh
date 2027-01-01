@@ -6,15 +6,20 @@ umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 FORCE_RETRY=0
+APPLY_ENV=0
 
 usage() {
-  echo "Usage: $0 [--retry]" >&2
+  echo "Usage: $0 [--retry | --apply-env]" >&2
 }
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --retry)
       FORCE_RETRY=1
+      shift
+      ;;
+    --apply-env)
+      APPLY_ENV=1
       shift
       ;;
     -h|--help)
@@ -28,6 +33,12 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
+
+if [ "${FORCE_RETRY}" -eq 1 ] && [ "${APPLY_ENV}" -eq 1 ]; then
+  echo "Error: --retry and --apply-env cannot be used together." >&2
+  usage
+  exit 2
+fi
 
 log_info() {
   printf '%s [auto-deploy] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
@@ -274,9 +285,11 @@ fi
 
 WEB_PORT="$(read_env_var "${ENV_FILE}" "WEB_PORT")"
 WEB_PORT="${WEB_PORT:-8080}"
-if [[ ! "${WEB_PORT}" =~ ^[0-9]+$ ]] || [ "${WEB_PORT}" -lt 1 ] || [ "${WEB_PORT}" -gt 65535 ]; then
-  log_err "invalid WEB_PORT: ${WEB_PORT}"
-  exit 1
+if [ "${APPLY_ENV}" -eq 0 ]; then
+  if [[ ! "${WEB_PORT}" =~ ^[0-9]+$ ]] || [ "${WEB_PORT}" -lt 1 ] || [ "${WEB_PORT}" -gt 65535 ]; then
+    log_err "invalid WEB_PORT: ${WEB_PORT}"
+    exit 1
+  fi
 fi
 
 DEPLOY_REMOTE="${DEPLOY_REMOTE:-origin}"
@@ -332,6 +345,7 @@ BINDING_FILE="${STATE_DIR}/binding.env"
 STATE_FILE="${STATE_DIR}/state.env"
 TX_FILE="${STATE_DIR}/tx.env"
 ROLLBACK_ENV_FILE="${STATE_DIR}/rollback.env"
+LAST_GOOD_ENV_FILE="${STATE_DIR}/last-good.env"
 
 cleanup_worktree() {
   if [ -e "${WORKTREE_DIR}" ]; then
@@ -351,11 +365,19 @@ cleanup_on_exit() {
   fi
 }
 
+lock_busy_exit() {
+  if [ "${APPLY_ENV}" -eq 1 ]; then
+    log_err "another auto-deploy run is in progress; wait for it to finish and re-run --apply-env."
+    exit 1
+  fi
+  exit 0
+}
+
 acquire_lock() {
   if command -v flock >/dev/null 2>&1; then
     exec 9>"${LOCK_FILE}"
     if ! flock -n 9; then
-      exit 0
+      lock_busy_exit
     fi
   else
     local fallback_dir="${LOCK_FILE}.d"
@@ -368,14 +390,14 @@ acquire_lock() {
         existing_pid="$(cat "${fallback_dir}/pid" 2>/dev/null || true)"
       fi
       if [ -n "${existing_pid}" ] && kill -0 "${existing_pid}" 2>/dev/null; then
-        exit 0
+        lock_busy_exit
       fi
       rm -rf "${fallback_dir}"
       if mkdir "${fallback_dir}" 2>/dev/null; then
         printf '%s\n' "$$" > "${fallback_dir}/pid"
         LOCK_DIR="${fallback_dir}"
       else
-        exit 0
+        lock_busy_exit
       fi
     fi
   fi
@@ -652,9 +674,158 @@ rollback_from_tx() {
   return 0
 }
 
+preserve_failed_env_file() {
+  local ts dst
+  ts="$(date -u +%Y%m%dT%H%M%SZ)"
+  dst="${ENV_FILE}.failed.${ts}"
+  if [ -e "${dst}" ]; then
+    dst="$(mktemp "${ENV_FILE}.failed.${ts}.XXXXXX")"
+  fi
+  copy_file_atomic "${ENV_FILE}" "${dst}" 600
+  printf '%s\n' "${dst}"
+}
+
+is_valid_port() {
+  local port="$1"
+  [[ "${port}" =~ ^[0-9]+$ ]] && [ "${port}" -ge 1 ] && [ "${port}" -le 65535 ]
+}
+
+rollback_apply_env() {
+  local src_env="$1"
+  local need_compose_up="$2"
+  local preserved=""
+
+  preserved="$(preserve_failed_env_file)"
+  copy_file_atomic "${src_env}" "${ENV_FILE}" 600
+  WEB_PORT="$(read_env_var "${ENV_FILE}" "WEB_PORT")"
+  WEB_PORT="${WEB_PORT:-8080}"
+
+  if [ "${need_compose_up}" -eq 1 ]; then
+    if ! "${DOCKER_CMD[@]}" compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" up -d --no-build --wait; then
+      log_err "rollback docker compose up failed; preserved your edited env at ${preserved} (mode 600)."
+      return 1
+    fi
+    if ! check_health; then
+      log_err "rollback health check failed; preserved your edited env at ${preserved} (mode 600)."
+      return 1
+    fi
+  fi
+
+  log_err "restored last known-good env and preserved your edited env at ${preserved} (mode 600)."
+  return 0
+}
+
+apply_env_changes() {
+  local env_port=""
+  local env_valid=1
+  local apply_ok=1
+
+  chmod 600 "${ENV_FILE}" 2>/dev/null || true
+
+  env_port="$(read_env_var "${ENV_FILE}" "WEB_PORT")"
+  env_port="${env_port:-8080}"
+  if ! is_valid_port "${env_port}"; then
+    log_err "invalid WEB_PORT in ENV_FILE: ${env_port}"
+    env_valid=0
+  fi
+
+  if [ "${env_valid}" -eq 1 ]; then
+    if ! "${DOCKER_CMD[@]}" compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" config -q >/dev/null; then
+      log_err "docker compose config validation failed for ENV_FILE."
+      env_valid=0
+    fi
+  fi
+
+  if [ "${env_valid}" -eq 0 ]; then
+    if [ -f "${LAST_GOOD_ENV_FILE}" ]; then
+      rollback_apply_env "${LAST_GOOD_ENV_FILE}" 0 || true
+    else
+      log_err "no previous known-good env snapshot exists; left ENV_FILE untouched."
+    fi
+    exit 1
+  fi
+
+  WEB_PORT="${env_port}"
+
+  if [ -f "${LAST_GOOD_ENV_FILE}" ]; then
+    copy_file_atomic "${LAST_GOOD_ENV_FILE}" "${ROLLBACK_ENV_FILE}" 600
+    write_kv_atomic "${TX_FILE}" \
+      "TX_MODE=apply-env" \
+      "TX_HAS_ROLLBACK_ENV=1"
+  else
+    write_kv_atomic "${TX_FILE}" \
+      "TX_MODE=apply-env" \
+      "TX_HAS_ROLLBACK_ENV=0"
+  fi
+
+  log_info "applying ENV_FILE changes with current commit and images via docker compose up -d --no-build --wait"
+  if ! "${DOCKER_CMD[@]}" compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" up -d --no-build --wait; then
+    log_err "docker compose up failed while applying ENV_FILE."
+    apply_ok=0
+  fi
+
+  if [ "${apply_ok}" -eq 1 ]; then
+    if ! check_health; then
+      log_err "health check failed after applying ENV_FILE."
+      apply_ok=0
+    fi
+  fi
+
+  if [ "${apply_ok}" -eq 1 ]; then
+    copy_file_atomic "${ENV_FILE}" "${LAST_GOOD_ENV_FILE}" 600
+    rm -f "${TX_FILE}" "${ROLLBACK_ENV_FILE}"
+    log_info "ENV_FILE changes applied and verified."
+    exit 0
+  fi
+
+  if [ -f "${LAST_GOOD_ENV_FILE}" ]; then
+    if rollback_apply_env "${LAST_GOOD_ENV_FILE}" 1; then
+      rm -f "${TX_FILE}" "${ROLLBACK_ENV_FILE}"
+    else
+      log_err "automatic env rollback failed; keeping transaction journal for recovery."
+    fi
+  else
+    rm -f "${TX_FILE}" "${ROLLBACK_ENV_FILE}"
+    log_err "no previous known-good env snapshot exists; left ENV_FILE untouched."
+  fi
+  exit 1
+}
+
 recover_interrupted_tx() {
   if [ ! -f "${TX_FILE}" ]; then
     return 0
+  fi
+
+  local tx_mode
+  tx_mode="$(read_env_var "${TX_FILE}" "TX_MODE")"
+  if [ "${tx_mode}" = "apply-env" ]; then
+    log_info "detected interrupted --apply-env transaction; recovering..."
+    local rec_port
+    rec_port="$(read_env_var "${ENV_FILE}" "WEB_PORT")"
+    rec_port="${rec_port:-8080}"
+    if is_valid_port "${rec_port}" \
+      && "${DOCKER_CMD[@]}" compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" config -q >/dev/null 2>&1; then
+      WEB_PORT="${rec_port}"
+      if check_health; then
+        copy_file_atomic "${ENV_FILE}" "${LAST_GOOD_ENV_FILE}" 600
+        rm -f "${TX_FILE}" "${ROLLBACK_ENV_FILE}"
+        log_info "interrupted --apply-env was already healthy; finalized last-good env."
+        return 0
+      fi
+    fi
+    if [ -f "${ROLLBACK_ENV_FILE}" ]; then
+      if rollback_apply_env "${ROLLBACK_ENV_FILE}" 1; then
+        rm -f "${TX_FILE}" "${ROLLBACK_ENV_FILE}"
+        log_info "recovered interrupted --apply-env by restoring last known-good env."
+        return 0
+      else
+        log_err "recovery rollback for --apply-env failed; leaving transaction journal."
+        exit 1
+      fi
+    else
+      rm -f "${TX_FILE}"
+      return 0
+    fi
   fi
 
   log_info "detected interrupted deployment transaction; recovering..."
@@ -708,6 +879,7 @@ recover_interrupted_tx() {
     FAIL_COUNT="0"
     LAST_ATTEMPT_EPOCH="0"
     save_state
+    copy_file_atomic "${ENV_FILE}" "${LAST_GOOD_ENV_FILE}" 600
     rm -f "${TX_FILE}" "${ROLLBACK_ENV_FILE}"
     write_public_status "deployed" "${DEPLOYED_COMMIT}" "${DEPLOYED_COMMIT}" "${LAST_DEPLOYED_AT}"
     log_info "interrupted deployment was already live and healthy; finalized state for ${DEPLOYED_COMMIT}."
@@ -782,6 +954,10 @@ cleanup_project_images_and_cache() {
 
 load_state
 recover_interrupted_tx
+
+if [ "${APPLY_ENV}" -eq 1 ]; then
+  apply_env_changes
+fi
 
 # Fetch remote branch; network failures do not count toward commit retry limit.
 if ! git -C "${REPO_DIR}" fetch --prune --quiet "${DEPLOY_REMOTE}" "${DEPLOY_BRANCH}"; then
@@ -1050,6 +1226,7 @@ if [ "${CUTOVER_OK}" -eq 1 ]; then
   FAIL_COUNT="0"
   LAST_ATTEMPT_EPOCH="0"
   save_state
+  copy_file_atomic "${ENV_FILE}" "${LAST_GOOD_ENV_FILE}" 600
   rm -f "${TX_FILE}" "${ROLLBACK_ENV_FILE}"
   write_public_status "deployed" "${DEPLOYED_COMMIT}" "${TARGET_COMMIT}" "${LAST_DEPLOYED_AT}"
   cleanup_project_images_and_cache
