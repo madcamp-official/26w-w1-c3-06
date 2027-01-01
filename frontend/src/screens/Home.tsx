@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent } from 'react'
+import { useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Actor } from '../game/machine'
 import { Button, Modal } from '../ui/Controls'
@@ -49,6 +49,20 @@ export function Home({ consent, giveConsent, begin }: {
 
   function closeSetup() {
     setModal(null)
+  }
+
+  function handleNameKey(event: KeyboardEvent<HTMLInputElement>, index: number) {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    if (event.repeat) {
+      event.preventDefault()
+      return
+    }
+    if (index === count - 1 && valid) return
+
+    event.preventDefault()
+    const inputs = event.currentTarget.form?.querySelectorAll('input')
+    const next = index + 1 < count ? index + 1 : names.findIndex(name => !name.trim())
+    inputs?.[next]?.focus()
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -106,6 +120,8 @@ export function Home({ consent, giveConsent, begin }: {
                 배우 {index + 1}
                 <input value={name} required maxLength={16} autoComplete="off"
                   data-initial-focus={index === 0 ? '' : undefined}
+                  enterKeyHint={index < count - 1 ? 'next' : 'done'}
+                  onKeyDown={event => handleNameKey(event, index)}
                   onChange={event => {
                     const updated = event.currentTarget.value
                     setNames(previous => previous.map((value, position) => index === position ? updated : value))
