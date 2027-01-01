@@ -370,6 +370,72 @@ npm run build
 
 현재 `mockScoringService`는 영상을 분석하지 않는 임시 구현입니다. 1~3초 후 임의 점수와 정해진 한줄평을 반환하며 외부 API를 호출하지 않습니다. 리더보드의 '전체' 탭은 같은 로컬 기록에서 이름, 점수, 대사, 날짜와 시상대용 감정 아이콘을 표시합니다.
 
+### 현재 백엔드
+
+`backend/`에 Fastify 5, PostgreSQL 16, `MockScorer` 기반의 API 서버를 구현했습니다. 익명 기기 인증, 게임 생성, 영상 및 썸네일 업로드, 비동기 채점 큐, 서명된 미디어 `Range` 스트리밍, 기기별 및 전체 리더보드를 제공합니다. 프론트엔드 연동용 요청 및 응답 타입과 Zod 스키마는 [`backend/src/contracts.ts`](backend/src/contracts.ts)에 정리되어 있습니다.
+
+상세 문서는 아래에서 확인합니다.
+
+- [API 명세서](docs/api-spec.md)
+- [DB 스키마 문서](docs/db-schema.md)
+
+#### 백엔드 실행 방법
+
+Node.js 22와 PostgreSQL 16을 사용합니다. 먼저 개발용 PostgreSQL을 실행합니다. `backend/compose.dev.yaml`은 PostgreSQL 포트를 호스트 루프백 주소(`127.0.0.1:5432`)에만 바인딩합니다.
+
+```bash
+docker compose -f backend/compose.dev.yaml up -d
+```
+
+Docker를 사용할 수 없는 환경에서는 로컬에 설치된 PostgreSQL 16을 실행하고 `backend/.env`의 `DATABASE_URL`을 로컬 접속 정보에 맞게 수정합니다.
+
+환경변수를 준비하고 서버를 실행합니다. `.env` 파일에서 `MEDIA_URL_SECRET`은 32자 이상의 문자열로 채웁니다.
+
+```bash
+cd backend
+cp .env.example .env
+set -a && source .env && set +a
+npm ci
+npm run migrate
+npm run dev
+```
+
+서버는 시작 시 마이그레이션을 자동 적용합니다. 이어서 `<MEDIA_DIR>/.tmp`의 잔여 임시 업로드 파일과 `games` 테이블에 없는 고아 `<MEDIA_DIR>/games/<UUID>` 디렉터리를 정리한 뒤 기본 주소 `http://localhost:3000`에서 요청을 받습니다. UUID 형식이 아닌 항목은 유지합니다. 검증 명령은 다음과 같습니다.
+
+```bash
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+#### 백엔드 환경변수
+
+전체 예시는 [환경변수 예시](backend/.env.example)를 참고하세요.
+
+| 변수 | 필수 여부 | 기본값 | 설명 |
+|---|---|---|---|
+| `DATABASE_URL` | 필수 | 없음 | PostgreSQL 연결 문자열 (`postgres://` 또는 `postgresql://`) |
+| `MEDIA_URL_SECRET` | 필수 | 없음 | 서명된 미디어 URL용 HMAC-SHA256 비밀키 (32자 이상) |
+| `PORT` | 선택 | `3000` | HTTP 수신 포트 (`0`~`65535`) |
+| `HOST` | 선택 | `0.0.0.0` | HTTP 바인드 주소 |
+| `MEDIA_DIR` | 선택 | `./data/media` | 업로드 영상과 썸네일 저장 경로 |
+| `SCORER` | 선택 | `mock` | 채점기 구현체 (현재 `"mock"`만 지원) |
+| `PUBLIC_LEADERBOARD_INCLUDE_MOCK` | 선택 | `false` | 전체 리더보드(`scope=all`)에 mock 게임 포함 여부 (`"true"` 또는 `"false"`) |
+| `DAILY_SCORING_LIMIT` | 선택 | `500` | UTC 기준 일일 최대 채점 실행 횟수 (`1` 이상 정수) |
+| `TRUST_PROXY` | 선택 | `false` | Fastify `trustProxy` 설정 (`"false"`, `"true"`, 또는 0 이상 홉 수 정수) |
+| `TRUST_CF_CONNECTING_IP` | 선택 | `false` | IP 빈도 제한 시 유효한 IPv4/IPv6 `CF-Connecting-IP` 헤더 신뢰 여부 (`"true"` 또는 `"false"`, 유효하지 않으면 `request.ip` 폴백) |
+
+#### 현재 백엔드 기술 스택
+
+| 분류 | 사용 기술 |
+|---|---|
+| Runtime | Node.js 22, TypeScript (strict), tsx |
+| Backend | Fastify 5, `@fastify/multipart`, Zod |
+| Database | PostgreSQL 16, `pg` |
+| Container | Docker (`backend/Dockerfile`, `backend/compose.dev.yaml`) |
+| 기타 | Vitest, ESLint |
+
 ### 실행 방법
 
 ```bash
