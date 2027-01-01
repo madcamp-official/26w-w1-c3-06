@@ -1,13 +1,16 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { access, readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
   createGameResponseSchema,
+  deviceLeaderboardResponseSchema,
   errorResponseSchema,
   FAILED_RECORDING_COMMENT,
   gameDetailResponseSchema,
   healthResponseSchema,
   performanceResponseSchema,
+  publicLeaderboardResponseSchema,
 } from '../src/contracts.js'
 import { MAX_THUMBNAIL_BYTES, MAX_VIDEO_BYTES } from '../src/media/validation.js'
 import { MockScorer } from '../src/scoring/mock-scorer.js'
@@ -73,6 +76,307 @@ describe('API games, uploads, idempotency, and validation', () => {
     const notFoundRes = await ctx.request({ method: 'GET', url: '/api/does-not-exist' })
     expect(notFoundRes.statusCode).toBe(404)
     expect(errorResponseSchema.parse(notFoundRes.json()).error.code).toBe('NOT_FOUND')
+  })
+
+  it('rejects 1 or 5 players and supports full 2-player lifecycle (8 scorings, ties 1,1, leaderboard, delete)', async () => {
+    const isolatedDb = await createTestDatabase()
+    const taggedWebm = (scoreLevel: number): Buffer =>
+      Buffer.concat([makeWebmPayload(16), Buffer.from([scoreLevel])])
+
+    try {
+      ctx = await createTestApp({
+        pool: isolatedDb.pool,
+        databaseUrl: isolatedDb.databaseUrl,
+        publicLeaderboardIncludeMock: true,
+        scorer: new MockScorer({
+          handler: async (input) => {
+            const bytes = await readFile(input.videoPath)
+            const level = bytes[bytes.length - 1] ?? 5
+            return {
+              face: level,
+              voice: level,
+              acting: level,
+              comment: `${input.emotion} 연기가 좋았어요.`,
+              model: 'mock-v1',
+              promptVersion: 'v1',
+            }
+          },
+        }),
+      })
+
+      const token = await registerDevice(ctx)
+
+      const onePlayerRes = await ctx.request({
+        method: 'POST',
+        url: '/api/games',
+        headers: authHeaders(token),
+        payload: {
+          ...makeCreateGameBody(2),
+          players: [{ id: randomUUID(), name: '혼자' }],
+        },
+      })
+      expect(onePlayerRes.statusCode).toBe(400)
+      expect(errorResponseSchema.parse(onePlayerRes.json()).error.code).toBe('VALIDATION_ERROR')
+
+      const fivePlayersRes = await ctx.request({
+        method: 'POST',
+        url: '/api/games',
+        headers: authHeaders(token),
+        payload: {
+          ...makeCreateGameBody(4),
+          players: Array.from({ length: 5 }, (_, idx) => ({
+            id: randomUUID(),
+            name: `배우${idx + 1}`,
+          })),
+        },
+      })
+      expect(fivePlayersRes.statusCode).toBe(400)
+      expect(errorResponseSchema.parse(fivePlayersRes.json()).error.code).toBe('VALIDATION_ERROR')
+
+      const distinctGame = makeCreateGameBody(2, {
+        players: [
+          { id: randomUUID(), name: '수빈' },
+          { id: randomUUID(), name: '정우' },
+        ],
+      })
+      const createDistinctRes = await ctx.request({
+        method: 'POST',
+        url: '/api/games',
+        headers: authHeaders(token),
+        payload: distinctGame,
+      })
+      expect(createDistinctRes.statusCode).toBe(201)
+      const createdDistinct = createGameResponseSchema.parse(createDistinctRes.json())
+      expect(createdDistinct.status).toBe('playing')
+      expect(createdDistinct.players.map((p) => p.position)).toEqual([0, 1])
+
+      const [p0, p1] = distinctGame.players
+      for (let round = 1; round <= 4; round++) {
+        const mp = buildMultipartPayload([
+          {
+            name: 'video',
+            filename: 'v.webm',
+            contentType: 'video/webm',
+            content: taggedWebm(9),
+          },
+        ])
+        const res = await ctx.request({
+          method: 'PUT',
+          url: `/api/games/${distinctGame.id}/players/${p0!.id}/rounds/${round}`,
+          headers: { ...authHeaders(token), 'content-type': mp.contentType },
+          payload: mp.body,
+        })
+        expect(res.statusCode).toBe(202)
+      }
+
+      for (let round = 1; round <= 3; round++) {
+        const mp = buildMultipartPayload([
+          {
+            name: 'video',
+            filename: 'v.webm',
+            contentType: 'video/webm',
+            content: taggedWebm(6),
+          },
+        ])
+        const res = await ctx.request({
+          method: 'PUT',
+          url: `/api/games/${distinctGame.id}/players/${p1!.id}/rounds/${round}`,
+          headers: { ...authHeaders(token), 'content-type': mp.contentType },
+          payload: mp.body,
+        })
+        expect(res.statusCode).toBe(202)
+      }
+
+      await ctx.scoringQueue.waitForIdle()
+
+      const partialDetail = gameDetailResponseSchema.parse(
+        (
+          await ctx.request({
+            method: 'GET',
+            url: `/api/games/${distinctGame.id}`,
+            headers: authHeaders(token),
+          })
+        ).json(),
+      )
+      expect(partialDetail.status).toBe('playing')
+      expect(partialDetail.completedAt).toBeNull()
+      expect(partialDetail.players.every((p) => p.totalScore === null && p.finalRank === null)).toBe(
+        true,
+      )
+
+      const eighthMp = buildMultipartPayload([
+        {
+          name: 'video',
+          filename: 'v.webm',
+          contentType: 'video/webm',
+          content: taggedWebm(6),
+        },
+      ])
+      const eighthRes = await ctx.request({
+        method: 'PUT',
+        url: `/api/games/${distinctGame.id}/players/${p1!.id}/rounds/4`,
+        headers: { ...authHeaders(token), 'content-type': eighthMp.contentType },
+        payload: eighthMp.body,
+      })
+      expect(eighthRes.statusCode).toBe(202)
+
+      await ctx.scoringQueue.waitForIdle()
+
+      const completedDistinct = gameDetailResponseSchema.parse(
+        (
+          await ctx.request({
+            method: 'GET',
+            url: `/api/games/${distinctGame.id}`,
+            headers: authHeaders(token),
+          })
+        ).json(),
+      )
+      expect(completedDistinct.status).toBe('completed')
+      expect(completedDistinct.completedAt).not.toBeNull()
+      expect(completedDistinct.players.every((p) => p.performances.length === 4)).toBe(true)
+      expect(
+        completedDistinct.players.map((p) => ({
+          name: p.name,
+          total: p.totalScore,
+          rank: p.finalRank,
+        })),
+      ).toEqual([
+        { name: '수빈', total: 360, rank: 1 },
+        { name: '정우', total: 240, rank: 2 },
+      ])
+
+      const tiedGame = makeCreateGameBody(2, {
+        players: [
+          { id: randomUUID(), name: '민수' },
+          { id: randomUUID(), name: '지영' },
+        ],
+      })
+      const createTiedRes = await ctx.request({
+        method: 'POST',
+        url: '/api/games',
+        headers: authHeaders(token),
+        payload: tiedGame,
+      })
+      expect(createTiedRes.statusCode).toBe(201)
+
+      for (const player of tiedGame.players) {
+        for (let round = 1; round <= 4; round++) {
+          const mp = buildMultipartPayload([
+            {
+              name: 'video',
+              filename: 'v.webm',
+              contentType: 'video/webm',
+              content: taggedWebm(8),
+            },
+          ])
+          const res = await ctx.request({
+            method: 'PUT',
+            url: `/api/games/${tiedGame.id}/players/${player.id}/rounds/${round}`,
+            headers: { ...authHeaders(token), 'content-type': mp.contentType },
+            payload: mp.body,
+          })
+          expect(res.statusCode).toBe(202)
+        }
+      }
+
+      await ctx.scoringQueue.waitForIdle()
+
+      const completedTied = gameDetailResponseSchema.parse(
+        (
+          await ctx.request({
+            method: 'GET',
+            url: `/api/games/${tiedGame.id}`,
+            headers: authHeaders(token),
+          })
+        ).json(),
+      )
+      expect(completedTied.status).toBe('completed')
+      expect(
+        completedTied.players.map((p) => ({
+          name: p.name,
+          total: p.totalScore,
+          rank: p.finalRank,
+        })),
+      ).toEqual([
+        { name: '민수', total: 320, rank: 1 },
+        { name: '지영', total: 320, rank: 1 },
+      ])
+
+      const deviceLb = deviceLeaderboardResponseSchema.parse(
+        (
+          await ctx.request({
+            method: 'GET',
+            url: '/api/leaderboard?scope=device',
+            headers: authHeaders(token),
+          })
+        ).json(),
+      )
+      expect(deviceLb.items.map((item) => ({ name: item.name, total: item.totalScore, rank: item.rank }))).toEqual([
+        { name: '수빈', total: 360, rank: 1 },
+        { name: '민수', total: 320, rank: 2 },
+        { name: '지영', total: 320, rank: 2 },
+        { name: '정우', total: 240, rank: 4 },
+      ])
+
+      const publicLb = publicLeaderboardResponseSchema.parse(
+        (
+          await ctx.request({
+            method: 'GET',
+            url: '/api/leaderboard?scope=all',
+          })
+        ).json(),
+      )
+      expect(publicLb.items.map((item) => ({ name: item.name, total: item.totalScore, rank: item.rank }))).toEqual([
+        { name: '수빈', total: 360, rank: 1 },
+        { name: '민수', total: 320, rank: 2 },
+        { name: '지영', total: 320, rank: 2 },
+        { name: '정우', total: 240, rank: 4 },
+      ])
+
+      const deleteDistinctRes = await ctx.request({
+        method: 'DELETE',
+        url: `/api/games/${distinctGame.id}`,
+        headers: authHeaders(token),
+      })
+      expect(deleteDistinctRes.statusCode).toBe(204)
+
+      const deletedGetRes = await ctx.request({
+        method: 'GET',
+        url: `/api/games/${distinctGame.id}`,
+        headers: authHeaders(token),
+      })
+      expect(deletedGetRes.statusCode).toBe(404)
+
+      await expect(access(path.join(ctx.mediaDir, 'games', distinctGame.id))).rejects.toMatchObject({
+        code: 'ENOENT',
+      })
+
+      const deviceLbAfterDelete = deviceLeaderboardResponseSchema.parse(
+        (
+          await ctx.request({
+            method: 'GET',
+            url: '/api/leaderboard?scope=device',
+            headers: authHeaders(token),
+          })
+        ).json(),
+      )
+      expect(
+        deviceLbAfterDelete.items.map((item) => ({
+          name: item.name,
+          total: item.totalScore,
+          rank: item.rank,
+        })),
+      ).toEqual([
+        { name: '민수', total: 320, rank: 1 },
+        { name: '지영', total: 320, rank: 1 },
+      ])
+    } finally {
+      if (ctx) {
+        await ctx.close()
+        ctx = null
+      }
+      await isolatedDb.close()
+    }
   })
 
   it('completes a full 3-player game flow (12 performances including /missing idempotency)', async () => {

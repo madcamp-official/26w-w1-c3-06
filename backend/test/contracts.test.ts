@@ -203,6 +203,25 @@ describe('Zod v4 contract schemas', () => {
     ).toBe(false)
   })
 
+  it('accepts 2 to 4 players and rejects 1 or 5 players', () => {
+    const makePlayers = (count: number) =>
+      Array.from({ length: count }, (_, idx) => ({ id: randomUUID(), name: `배우${idx + 1}` }))
+
+    expect(
+      createGameRequestSchema.safeParse(makeValidGameRequest({ players: makePlayers(1) })).success,
+    ).toBe(false)
+    expect(
+      createGameRequestSchema.safeParse(makeValidGameRequest({ players: makePlayers(5) })).success,
+    ).toBe(false)
+
+    for (const count of [2, 3, 4]) {
+      expect(
+        createGameRequestSchema.safeParse(makeValidGameRequest({ players: makePlayers(count) }))
+          .success,
+      ).toBe(true)
+    }
+  })
+
   it('rejects oversized players arrays cleanly as ZodError', () => {
     const hugePlayers = Array.from({ length: 5000 }, (_, i) => ({
       id: randomUUID(),

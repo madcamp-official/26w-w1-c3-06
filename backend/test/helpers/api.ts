@@ -292,7 +292,7 @@ export function authHeaders(token: string): Record<string, string> {
 }
 
 export function makeCreateGameBody(
-  playerCount: 3 | 4 = 3,
+  playerCount: 2 | 3 | 4 = 3,
   overrides: Partial<CreateGameRequest> = {},
 ): CreateGameRequest {
   const names = ['지민', '태형', '정국', '남준'].slice(0, playerCount)
