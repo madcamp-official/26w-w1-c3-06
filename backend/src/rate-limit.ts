@@ -28,6 +28,9 @@ export const DEFAULT_RATE_LIMITS = {
   'rescore:device': { max: 30, windowMs: FIFTEEN_MINUTES_MS },
 } as const satisfies Record<string, RateLimitRule>
 
+export type RateLimitScope = keyof typeof DEFAULT_RATE_LIMITS
+export type RateLimitConfig = Record<RateLimitScope, RateLimitRule>
+
 export class RateLimitError extends AppError {
   readonly retryAfterSec: number
 
