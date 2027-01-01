@@ -29,9 +29,9 @@ export function drawHomeFaces(random = Math.random): HomeFace[] {
 }
 
 export function homeFaceScale(faces: readonly HomeFace[], width: number, height: number, clearance: number) {
-  const pileHeight = Math.min(height * 0.32, clearance)
-  const areaBudget = width * pileHeight * 0.52
+  const pileHeight = Math.min(height * 0.32, clearance * 0.8)
+  const areaBudget = width * pileHeight * 0.44
   const area = faces.reduce((total, face) => total + Math.PI * (face.diameter / 2) ** 2, 0)
   const largest = Math.max(...faces.map(face => face.diameter))
-  return Math.min(1.4, Math.sqrt(areaBudget / area), pileHeight * 0.78 / largest, width * 0.32 / largest)
+  return Math.min(1.4, Math.sqrt(areaBudget / area), clearance * 0.44 / largest, width * 0.25 / largest)
 }

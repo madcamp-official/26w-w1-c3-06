@@ -35,7 +35,7 @@ it('fits the group into the available pile area while keeping the relative sizes
     const area = diameters.reduce((total, diameter) => total + Math.PI * (diameter / 2) ** 2, 0)
 
     expect(scale).toBeGreaterThan(0)
-    expect(area / width).toBeLessThanOrEqual(Math.min(height * 0.32, clearance) * 0.52 + 1e-8)
+    expect(area / width).toBeLessThanOrEqual(Math.min(height * 0.32, clearance * 0.8) * 0.44 + 1e-8)
     expect(Math.max(...diameters)).toBeLessThan(clearance)
     return scale
   })
