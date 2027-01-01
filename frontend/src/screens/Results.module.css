@@ -22,6 +22,10 @@
 .feedback strong { font-size: 28px; font-weight: 950; }
 .feedback p { padding-left: 40px; font-size: 18px; line-height: 1.4; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
 .clip:focus-within { outline: 3px solid var(--violet); outline-offset: 3px; }
+/* Scroll across the whole window height while the heading keeps its place on the canvas. */
+@media (width >= 1280px) and (height >= 832px) {
+  .scroll { inset-block: calc((832px - 100vh) / 2); padding-top: calc(40px + (100vh - 832px) / 2); }
+}
 @media (width < 1280px), (height < 832px) {
   .scroll { padding: clamp(14px, 3vw, 32px) clamp(12px, 3vw, 32px) 32px; }
   .scroll > h1 { font-size: 28px; }

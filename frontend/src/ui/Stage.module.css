@@ -44,6 +44,11 @@
   to { transform: scale(1); opacity: 1; }
 }
 
+/* These screens reach the edges of the window, which can be taller than the canvas. */
+@media (width >= 1280px) and (height >= 832px) {
+  .stage:is([data-screen='review'], [data-screen^='leaderboard'], [data-screen='results'], [data-screen='detail'], [data-screen='delete-confirm']) { overflow: visible; }
+}
+
 /* Below the desktop canvas size, let content reflow instead of shrinking tap targets. */
 @media (width < 1280px), (height < 832px) {
   .stage {
