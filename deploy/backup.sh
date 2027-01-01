@@ -33,6 +33,15 @@ if ! command -v gzip >/dev/null 2>&1; then
   exit 1
 fi
 
+if docker info >/dev/null 2>&1; then
+  DOCKER_CMD=(docker)
+elif command -v sudo >/dev/null 2>&1 && sudo -n docker info >/dev/null 2>&1; then
+  DOCKER_CMD=(sudo -n docker)
+else
+  echo "Error: cannot access Docker via direct 'docker' or passwordless 'sudo -n docker'." >&2
+  exit 1
+fi
+
 mkdir -p "${BACKUP_DIR}"
 chmod 700 "${BACKUP_DIR}"
 
@@ -44,7 +53,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" exec -T db \
+# shellcheck disable=SC2016
+"${DOCKER_CMD[@]}" compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" exec -T db \
   sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges' \
   | gzip -9 > "${tmp_file}"
 
