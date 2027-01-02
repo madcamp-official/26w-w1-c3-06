@@ -8,6 +8,7 @@ COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.ts ./
 COPY frontend/public ./public
 COPY frontend/src ./src
 ENV VITE_API_MODE=server
+ENV VITE_SHARE_API=true
 RUN npm run build
 
 FROM caddy:2-alpine AS runner
