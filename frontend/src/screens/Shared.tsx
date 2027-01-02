@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import type { GameRecord } from '../game/machine'
 import { standings } from '../game/results'
 import type { ShareService } from '../services/share'
-import { savePhoto } from '../share/usePhoto'
+import { photoFilename, savePhoto } from '../share/photoFile'
 import { Button } from '../ui/Controls'
 import { Stage } from '../ui/Stage'
 import { ActorCard } from './Results'
@@ -67,14 +67,15 @@ export function SharedPhoto({ share }: { share?: ShareService }) {
     return () => URL.revokeObjectURL(next)
   }, [photo])
   if (!photo || !url) return <Stage title="공유 사진" screen="shared-empty"><Notice loading={photo !== null} /></Stage>
-  const files = [new File([photo], '누가 배우가 될 상인가.jpg', { type: 'image/jpeg' })]
+  const name = '누가 배우가 될 상인가'
+  const files = [new File([photo], photoFilename(name, photo), { type: photo.type })]
   const canShare = navigator.canShare?.({ files }) ?? false
   return (
     <Stage title="공유 사진" screen="shared-photo">
       <div className={styles.received}>
         <img src={url} alt="공유 사진" />
         {canShare && <Button onClick={() => { void navigator.share({ files }).catch(() => undefined) }}>공유하기</Button>}
-        <Button tone={canShare ? 'raised' : 'white'} onClick={() => savePhoto(url, '누가 배우가 될 상인가')}>사진 저장</Button>
+        <Button tone={canShare ? 'raised' : 'white'} onClick={() => savePhoto(url, name, photo)}>사진 저장</Button>
       </div>
     </Stage>
   )

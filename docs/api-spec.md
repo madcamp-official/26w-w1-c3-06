@@ -109,8 +109,8 @@ Fastify Pino 로거는 `req.headers.authorization`, `req.headers.referer`, `req.
 | `POST` | `/api/games/:gameId/share` | Bearer | 게임 공유 링크 토큰 발급 (멱등) |
 | `GET` | `/api/shared/games/:token` | 없음 | 공유 토큰으로 게임 상세 및 공유 영상 경로 조회 |
 | `GET` | `/api/shared/games/:token/performances/:performanceId/video` | 없음 | 공유 토큰에 속한 연기 영상 스트리밍 (`Range` 지원) |
-| `POST` | `/api/games/:gameId/photos` | Bearer | 공유용 JPEG 사진 업로드 및 토큰 발급 (SHA-256 중복 제거) |
-| `GET` | `/api/shared/photos/:token` | 없음 | 공유 토큰으로 JPEG 사진 조회 |
+| `POST` | `/api/games/:gameId/photos` | Bearer | 공유용 GIF 또는 JPEG 사진 업로드 및 토큰 발급 (SHA-256 중복 제거) |
+| `GET` | `/api/shared/photos/:token` | 없음 | 공유 토큰으로 GIF 또는 JPEG 사진 조회 |
 | `DELETE` | `/api/games/:gameId` | Bearer | 게임 기록과 저장된 미디어 파일 영구 삭제 |
 
 ## 엔드포인트 상세
@@ -705,13 +705,15 @@ Content-Length: 65536
 
 ### `POST /api/games/:gameId/photos`
 
-QR 코드 공유용 JPEG 사진 1장을 업로드하고 32바이트 무작위 base64url(43자) 공유 토큰을 반환합니다. 파일은 `<MEDIA_DIR>/games/<gameId>/photos/<photoId>.jpg`에 저장되어 게임 삭제와 고아 디렉터리 정리가 함께 적용됩니다.
+QR 코드로 공유할 GIF 또는 JPEG 사진 1장을 업로드하고 32바이트 무작위 base64url(43자) 공유 토큰을 반환합니다. 파일은 `<MEDIA_DIR>/games/<gameId>/photos/<photoId>.<gif 또는 jpg>`에 저장되어 게임 삭제와 고아 디렉터리 정리가 함께 적용됩니다.
 
 - 인증: `Authorization: Bearer <token>`
 - 요청 형식: `multipart/form-data`
 - 경로 파라미터: `gameId` (UUID)
 - 멀티파트 파일 필드:
-  - `photo` (필수, 1개): 최대 5 MiB(`5242880` bytes). 선언 MIME 타입이 `image/jpeg`이고 파일 앞 3바이트 시그니처가 JPEG(`FF D8 FF`)여야 합니다.
+  - `photo` (필수, 1개): 최대 5 MiB(`5242880` bytes). 선언 MIME 타입에 맞는 파일 시그니처가 필요합니다.
+    - `image/gif`: 파일 앞 6바이트가 `GIF87a` 또는 `GIF89a`
+    - `image/jpeg`: 파일 앞 3바이트가 `FF D8 FF`
 - 중복 제거와 상한:
   - 스트리밍 단계에서 본문의 SHA-256 해시를 계산합니다. 같은 게임에 같은 내용(SHA-256)의 사진을 다시 올리면 새 파일을 저장하지 않고 기존 토큰을 반환합니다.
   - 게임당 서로 다른 공유 사진은 최대 20장까지 저장할 수 있으며 초과 시 `409 CONFLICT`를 반환합니다.
@@ -724,7 +726,7 @@ QR 코드 공유용 JPEG 사진 1장을 업로드하고 32바이트 무작위 ba
   - `404 Not Found`: 게임이 없거나 타 기기 소유
   - `409 Conflict`: 게임당 공유 사진 20장 상한 초과
   - `413 Payload Too Large`: 5 MiB 초과
-  - `415 Unsupported Media Type`: `multipart/form-data` 아님, `image/jpeg` 외 MIME 타입, 또는 JPEG 매직 바이트 불일치
+  - `415 Unsupported Media Type`: `multipart/form-data` 아님, GIF와 JPEG 이외의 MIME 타입, 또는 선언 MIME 타입과 파일 시그니처 불일치
   - `429 Too Many Requests`: `RATE_LIMITED` (`photos:ip`, `photos:device`)
 
 응답 예시 (`201 Created` 또는 `200 OK`):
@@ -737,17 +739,17 @@ QR 코드 공유용 JPEG 사진 1장을 업로드하고 32바이트 무작위 ba
 
 ### `GET /api/shared/photos/:token`
 
-공유 토큰으로 업로드된 JPEG 사진을 인증 없이 반환합니다.
+공유 토큰으로 업로드된 GIF 또는 JPEG 사진을 인증 없이 반환합니다. 기존 JPEG 공유 토큰도 계속 사용할 수 있습니다.
 
 - 인증: 없음
 - 경로 파라미터: `token` (43자 base64url 공유 토큰)
 - 공통 응답 헤더:
-  - `Content-Type: image/jpeg`
+  - `Content-Type: image/gif` 또는 `image/jpeg`
   - `Cache-Control: no-store`
   - `X-Content-Type-Options: nosniff`
   - `Accept-Ranges: bytes`
 - 상태 코드:
-  - `200 OK`: 전체 JPEG 바이너리 반환
+  - `200 OK`: 전체 사진 바이너리 반환
   - `206 Partial Content`: 유효한 `Range` 요청
   - `404 Not Found`: 토큰 형식이 잘못되었거나 없는 토큰(게임 삭제 포함)
   - `416 Range Not Satisfiable`: 유효하지 않거나 범위를 벗어난 `Range` 헤더
