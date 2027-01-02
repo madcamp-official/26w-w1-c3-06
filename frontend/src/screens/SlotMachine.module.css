@@ -11,8 +11,8 @@
 .handle:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; box-shadow: none; }
 
 .dialogue, .reel { position: absolute; overflow: hidden; border-radius: calc(3 * var(--u)); color: #25154d; }
-.dialogue { left: calc(340 * var(--u)); top: calc(176 * var(--u)); width: calc(600 * var(--u)); height: calc(80 * var(--u)); font-size: calc(var(--dialogue, 54) * var(--u)); font-weight: 900; text-align: center; white-space: nowrap; }
-.dialogue p, .lineStrip > div { height: calc(80 * var(--u)); line-height: calc(76 * var(--u)); }
+.dialogue { font-family: var(--display-font); left: calc(340 * var(--u)); top: calc(176 * var(--u)); width: calc(600 * var(--u)); height: calc(80 * var(--u)); font-size: calc(var(--dialogue, 54) * var(--u)); font-weight: 900; text-align: center; white-space: nowrap; }
+.dialogue p, .lineStrip > div { height: calc(80 * var(--u)); line-height: calc(80 * var(--u)); }
 .dialogue .unknown { font-size: calc(54 * var(--u)); }
 .unknown { color: #cf233d; }
 .reel { left: calc((288 + 180 * var(--reel)) * var(--u)); top: calc(304 * var(--u)); width: calc(164 * var(--u)); height: calc(232 * var(--u)); }
@@ -20,8 +20,8 @@
 .cell { position: relative; height: calc(192 * var(--u)); }
 .cell::before { content: ''; position: absolute; inset: calc(12 * var(--u)) 0 auto; height: calc(2 * var(--u)); background: #b9a999; }
 .cell img { position: absolute; left: calc(22 * var(--u)); top: calc(28 * var(--u)); width: calc(120 * var(--u)); height: calc(120 * var(--u)); }
-.cell .unknown { position: absolute; inset: calc(49 * var(--u)) 0 auto; text-align: center; font-size: calc(108 * var(--u)); font-weight: 900; line-height: calc(156 * var(--u)); }
-.cell strong { position: absolute; inset: calc(146 * var(--u)) 0 0; display: grid; place-content: center; height: calc(56 * var(--u)); font-size: calc(30 * var(--u)); font-weight: 900; line-height: 1.08; text-align: center; word-break: keep-all; }
+.cell .unknown { font-family: var(--display-font); position: absolute; inset: calc(49 * var(--u)) 0 auto; text-align: center; font-size: calc(108 * var(--u)); font-weight: 900; line-height: calc(156 * var(--u)); }
+.cell strong { font-family: var(--display-font); position: absolute; inset: calc(146 * var(--u)) 0 0; display: grid; place-content: center; height: calc(56 * var(--u)); font-size: calc(30 * var(--u)); font-weight: 900; line-height: 1.08; text-align: center; word-break: keep-all; }
 .cell strong[data-long='true'] { font-size: calc(23 * var(--u)); }
 
 .strip, .lineStrip { animation: spin calc(1700ms + 250ms * var(--reel, 0)) cubic-bezier(.2, .55, .3, 1) 150ms both; }
@@ -32,7 +32,7 @@
 @keyframes blur { from, to { filter: url('#reel-blur'); } }
 
 .panel { position: absolute; left: calc(308 * var(--u)); top: calc(644 * var(--u)); width: calc(664 * var(--u)); height: calc(78 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(28 * var(--u)); color: #ffe18a; font-size: calc(32 * var(--u)); font-weight: 900; line-height: 1; white-space: nowrap; }
-.panel b { font-size: calc(66 * var(--u)); font-weight: 900; }
+.panel b { font-family: var(--display-font); font-size: calc(66 * var(--u)); font-weight: 900; }
 
 @media (width < 1280px), (height < 832px) {
   /* Crop to the machine and its lever: 950 x 724 Figma pixels. */
