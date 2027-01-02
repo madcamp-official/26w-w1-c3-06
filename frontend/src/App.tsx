@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { gameAnnouncement } from './game/announcement'
-import { drawGame } from './game/draw'
+import { dealGame } from './game/deck'
 import type { Actor, GameRecord } from './game/machine'
 import { useGame } from './game/useGame'
 import { useCamera } from './media/useCamera'
@@ -96,7 +96,7 @@ function Play({ session, again, home, stream, stop }: GameSessionProps & { strea
       <p className="sr-only" role="status" aria-atomic="true">{gameAnnouncement(game)}</p>
       {unreachable && <p className="service-notice" role="alert">서버에 연결하지 못했습니다. 이 게임은 점수와 기록이 남지 않을 수 있습니다.</p>}
       {destination === drawPath ? <DrawScreen game={game} seconds={seconds} connected={stream !== null} spin={() => {
-        dispatch({ type: 'draw', draw: drawGame(), now: performance.now() })
+        dispatch({ type: 'draw', draw: dealGame(), now: performance.now() })
       }} /> : <RoundScreen game={game} stream={stream} seconds={seconds} remaining={remaining} />}
     </>
   }
