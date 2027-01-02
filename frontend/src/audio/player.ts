@@ -21,7 +21,7 @@ export interface GainNodeLike {
 export interface BufferSourceLike {
   buffer: AudioBuffer | null
   readonly playbackRate: AudioParamLike
-  onended: (() => void) | null
+  onended: ((event: Event) => void) | null
   connect(destination: unknown): unknown
   disconnect(): void
   start(when?: number): void

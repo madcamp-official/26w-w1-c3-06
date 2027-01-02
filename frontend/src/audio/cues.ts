@@ -21,10 +21,10 @@ const reelStopCues: readonly SoundCue[] = [
 ]
 
 const spinCues: readonly SoundCue[] = [
-  { at: 0, sound: 'leverGrab', rate: 1 },
-  { at: 150, sound: 'leverPull', rate: 1 },
-  { at: 500, sound: 'leverRelease', rate: 1 },
-  ...reelTickTimes.map((at): SoundCue => ({ at, sound: 'reelTick', rate: 1 })),
+  cue(0, 'leverGrab'),
+  cue(150, 'leverPull'),
+  cue(500, 'leverRelease'),
+  ...reelTickTimes.map(at => cue(at, 'reelTick')),
   ...reelStopCues,
 ].sort((a, b) => a.at - b.at)
 

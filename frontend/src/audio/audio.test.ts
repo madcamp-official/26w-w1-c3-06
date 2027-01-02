@@ -1,5 +1,3 @@
-import { existsSync, readdirSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { duration } from '../game/machine'
 import { phaseCues } from './cues'
@@ -145,17 +143,19 @@ afterEach(() => {
 })
 
 describe('sound catalog', () => {
-  const soundsDir = resolve(import.meta.dirname, '../../public/sounds')
+  const wavModules = import.meta.glob('../../public/sounds/*.wav')
+  const licenseModules = import.meta.glob('../../public/sounds/LICENSE.txt')
+  const wavFiles = Object.keys(wavModules).map(path => path.split('/').pop() ?? '').sort()
 
-  it('has every catalog sound file in public/sounds', () => {
+  it('has every catalog sound file and LICENSE.txt in public/sounds', () => {
+    const onDisk = new Set(wavFiles)
     for (const file of uniqueSoundFiles) {
-      expect(existsSync(resolve(soundsDir, file)), `missing ${file}`).toBe(true)
+      expect(onDisk.has(file), `missing ${file}`).toBe(true)
     }
-    expect(existsSync(resolve(soundsDir, 'LICENSE.txt'))).toBe(true)
+    expect(Object.keys(licenseModules)).toHaveLength(1)
   })
 
   it('uses every WAV file present in public/sounds', () => {
-    const wavFiles = readdirSync(soundsDir).filter(file => file.endsWith('.wav')).sort()
     expect([...uniqueSoundFiles].sort()).toEqual(wavFiles)
   })
 })
