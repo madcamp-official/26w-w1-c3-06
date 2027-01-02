@@ -16,6 +16,12 @@ export const lines = [
   '너 금픽이야?', '나 금픽이야', '나 몰입캠프 왔어', '나 밤새 작업했어', '이거 너 학점이야?',
 ] as const
 
+/** Time to act out a line, in whole seconds so the countdown starts on a full number. Spaces and punctuation do not count. */
+export function recordTime(line: string): number {
+  const syllables = line.replace(/[^\p{L}\p{N}]/gu, '').length
+  return syllables <= 5 ? 3000 : syllables <= 9 ? 4000 : 5000
+}
+
 export const exclusionGroups: readonly (readonly string[])[] = [
   ['슬픔', '오열', '절망'],
   ['놀라움', '당황', '황당'],

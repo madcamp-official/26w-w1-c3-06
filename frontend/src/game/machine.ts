@@ -1,5 +1,5 @@
 import type { VideoSource } from '../media/source'
-import type { Draw } from './draw'
+import { recordTime, type Draw } from './draw'
 import type { Emotion } from './emotions'
 
 export const duration = {
@@ -7,7 +7,6 @@ export const duration = {
   drawn: 5000,
   start: 2000,
   intro: 3000,
-  record: 5000,
   next: 5000,
   /** The longest wait for scores. Scoring goes on behind the next rounds after that. */
   scoring: 12_000,
@@ -45,7 +44,9 @@ export interface GameRecord {
 
 type Phase =
   | { kind: 'draw' | 'retake' }
-  | { kind: 'spin' | 'drawn' | 'start' | 'intro' | 'record' | 'next' | 'scoring' | 'review'; since: number }
+  | { kind: 'spin' | 'drawn' | 'start' | 'intro' | 'next' | 'scoring' | 'review'; since: number }
+  /** The length depends on the line. */
+  | { kind: 'record'; since: number; length: number }
   | { kind: 'result'; completedAt: number; save: 'pending' | 'saved' | 'failed' }
 
 export interface Game {
@@ -91,6 +92,7 @@ export function roundScenes(game: Game): readonly Scene[] {
 }
 
 export function deadline(phase: Phase): number | null {
+  if (phase.kind === 'record') return phase.since + phase.length
   return 'since' in phase ? phase.since + duration[phase.kind] : null
 }
 
@@ -156,7 +158,7 @@ export function gameReducer(game: Game, event: GameEvent): Game {
         case 'start': return { ...game, phase: { kind: 'intro', since } }
         // The first actor also gets time to step in front of the camera.
         case 'intro': return { ...game, phase: { kind: 'next', since } }
-        case 'next': return { ...game, phase: { kind: 'record', since } }
+        case 'next': return game.draw ? { ...game, phase: { kind: 'record', since, length: recordTime(game.draw.line) } } : game
         case 'review':
           return game.round === 3
             ? { ...game, phase: { kind: 'result', completedAt: event.wallTime, save: 'pending' } }
