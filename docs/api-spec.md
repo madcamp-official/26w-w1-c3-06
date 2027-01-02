@@ -7,8 +7,8 @@
 ### 기본 경로와 형식
 
 - 모든 API 경로는 `/api` 접두사를 사용합니다.
-- 영상 업로드(`multipart/form-data`)와 미디어 스트리밍(바이너리)을 제외한 모든 요청과 응답 본문은 UTF-8 JSON(`application/json`)입니다.
-- JSON 요청 본문 크기는 최대 16 KiB(`16384` bytes)이며 초과 시 `413 PAYLOAD_TOO_LARGE`를 반환합니다. 멀티파트 업로드 제한(영상 10 MiB, 썸네일 1 MiB)과는 별개로 적용됩니다.
+- 영상 및 사진 업로드(`multipart/form-data`)와 미디어 스트리밍(바이너리)을 제외한 모든 요청과 응답 본문은 UTF-8 JSON(`application/json`)입니다.
+- JSON 요청 본문 크기는 최대 16 KiB(`16384` bytes)이며 초과 시 `413 PAYLOAD_TOO_LARGE`를 반환합니다. 멀티파트 업로드 제한(영상 10 MiB, 공유 사진 5 MiB, 썸네일 1 MiB)과는 별개로 적용됩니다.
 - 모든 UUID 필드는 RFC 4122/9562 형식(`crypto.randomUUID()` 또는 PostgreSQL `gen_random_uuid()` 생성 값)이어야 합니다.
 - 문자열 길이 제한은 PostgreSQL `char_length`와 동일하게 유니코드 코드 포인트 수를 기준으로 검증합니다(`name` 1~16, `line` 1~200, `emotions[]` 1~40, `consentVersion` 1~32, `comment` 0~35).
 - 모든 시각 필드는 UTC 오프셋을 포함한 ISO 8601 문자열(예: `"2026-04-16T06:30:00.000Z"`)로 직렬화됩니다.
@@ -32,8 +32,8 @@
 | `401` | `UNAUTHORIZED` | `Authorization` 헤더 누락, 형식 오류, 등록되지 않은 기기 토큰 |
 | `403` | `FORBIDDEN` | 서명된 미디어 URL의 서명 불일치 또는 만료 |
 | `404` | `NOT_FOUND` | 존재하지 않는 경로 또는 리소스, 타 기기 소유 리소스 접근 |
-| `409` | `CONFLICT` | 동일 `gameId`에 다른 파라미터 재전송, 이미 사용된 `playerId`, 영상이 있는 라운드에 `/missing` 호출 |
-| `413` | `PAYLOAD_TOO_LARGE` | JSON 본문 16 KiB 초과, 영상 10 MiB 초과, 또는 썸네일 1 MiB 초과 |
+| `409` | `CONFLICT` | 동일 `gameId`에 다른 파라미터 재전송, 이미 사용된 `playerId`, 영상이 있는 라운드에 `/missing` 호출, 게임당 공유 사진 20장 상한 초과 |
+| `413` | `PAYLOAD_TOO_LARGE` | JSON 본문 16 KiB 초과, 영상 10 MiB 초과, 공유 사진 5 MiB 초과, 또는 썸네일 1 MiB 초과 |
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | 허용되지 않은 `Content-Type`, MIME 타입, 또는 파일 매직 바이트 불일치 |
 | `416` | `RANGE_NOT_SATISFIABLE` | 파일 크기를 벗어난 `Range` 헤더 요청 |
 | `429` | `RATE_LIMITED` | IP 또는 기기별 요청 빈도 제한 초과 (`Retry-After` 초 단위 헤더 포함) |
@@ -62,8 +62,12 @@
 | `uploads:device` | `PUT .../rounds/:round`, `PUT .../rounds/:round/missing` | 기기당 120회 |
 | `rescore:ip` | `POST /api/games/:gameId/rescore` | IP당 300회 |
 | `rescore:device` | `POST /api/games/:gameId/rescore` | 기기당 30회 |
+| `shares:ip` | `POST /api/games/:gameId/share` | IP당 600회 |
+| `shares:device` | `POST /api/games/:gameId/share` | 기기당 60회 |
+| `photos:ip` | `POST /api/games/:gameId/photos` | IP당 2000회 |
+| `photos:device` | `POST /api/games/:gameId/photos` | 기기당 120회 |
 
-상태 폴링에 쓰는 `GET /api/games/:gameId`는 빈도 제한에서 제외됩니다. `GET /api/health`, `GET /api/leaderboard`, 서명 URL 발급, 서명 미디어 스트리밍, `DELETE /api/games/:gameId`도 빈도 제한을 적용하지 않습니다.
+상태 폴링에 쓰는 `GET /api/games/:gameId`는 빈도 제한에서 제외됩니다. `GET /api/health`, `GET /api/leaderboard`, 서명 URL 발급, 서명 미디어 스트리밍, 공유 조회(`GET /api/shared/...`), `DELETE /api/games/:gameId`도 빈도 제한을 적용하지 않습니다.
 
 ### 일일 채점 한도 (Daily Quota)
 
@@ -84,7 +88,7 @@
 
 ### 로그 마스킹 정책
 
-Fastify Pino 로거는 `req.headers.authorization`, `req.headers["x-goog-api-key"]`, `*.apiKey`, `*.geminiApiKey`, `*.token`, `*.sig`, `*.signature`, `token`, `sig` 경로를 `[REDACTED]`로 치환합니다. 요청 직렬화기(serializer)도 URL 쿼리의 `sig=<value>`를 `sig=[REDACTED]`로 가린 뒤 기록합니다.
+Fastify Pino 로거는 `req.headers.authorization`, `req.headers.referer`, `req.headers["x-goog-api-key"]`, `*.apiKey`, `*.geminiApiKey`, `*.token`, `*.sig`, `*.signature`, `token`, `sig` 경로를 `[REDACTED]`로 치환합니다. 요청 직렬화기(serializer)도 URL 쿼리의 `sig=<value>`를 `sig=[REDACTED]`로 치환하고 `/api/shared/games/<token>`, `/api/shared/photos/<token>`, `/game/<token>`, `/photo/<token>` 경로의 토큰 세그먼트를 `[REDACTED]`로 가린 뒤 기록합니다. `deploy/Caddyfile`의 접근 로그 역시 `request>uri`와 `request>headers>Referer`에서 쿼리 문자열을 제거하고 같은 경로의 토큰을 `[REDACTED]`로 가립니다.
 
 ## 엔드포인트 요약
 
@@ -102,6 +106,11 @@ Fastify Pino 로거는 `req.headers.authorization`, `req.headers["x-goog-api-key
 | `GET` | `/api/media/performances/:performanceId/video` | HMAC 서명 | 서명된 영상 스트리밍 (`Range` 지원) |
 | `GET` | `/api/media/performances/:performanceId/thumbnail` | HMAC 서명 | 서명된 썸네일 바이너리 조회 (`Range` 지원) |
 | `GET` | `/api/leaderboard` | `scope`별 상이 | 이 기기(`device`) 또는 전체(`all`) 리더보드 조회 |
+| `POST` | `/api/games/:gameId/share` | Bearer | 게임 공유 링크 토큰 발급 (멱등) |
+| `GET` | `/api/shared/games/:token` | 없음 | 공유 토큰으로 게임 상세 및 공유 영상 경로 조회 |
+| `GET` | `/api/shared/games/:token/performances/:performanceId/video` | 없음 | 공유 토큰에 속한 연기 영상 스트리밍 (`Range` 지원) |
+| `POST` | `/api/games/:gameId/photos` | Bearer | 공유용 JPEG 사진 업로드 및 토큰 발급 (SHA-256 중복 제거) |
+| `GET` | `/api/shared/photos/:token` | 없음 | 공유 토큰으로 JPEG 사진 조회 |
 | `DELETE` | `/api/games/:gameId` | Bearer | 게임 기록과 저장된 미디어 파일 영구 삭제 |
 
 ## 엔드포인트 상세
@@ -577,9 +586,175 @@ Content-Length: 65536
 
 `scope=all` 항목은 `rank`, `name`, `totalScore`, `line`, `completedAt` 5개 키만 포함하며 `gameId`, `playerId`, `bestPerformanceId`, `bestEmotion` 및 기기 식별 정보는 절대 포함하지 않습니다.
 
+### `POST /api/games/:gameId/share`
+
+게임을 외부 공유 가능 상태로 등록하고 32바이트 무작위 base64url(43자) 공유 토큰을 반환합니다. 같은 게임에 다시 요청하거나 동시에 여러 번 요청해도 같은 토큰을 반환합니다.
+
+- 인증: `Authorization: Bearer <token>`
+- 경로 파라미터: `gameId` (UUID)
+- 요청 본문: 없음
+- 상태 코드:
+  - `201 Created`: 해당 게임의 공유 토큰을 처음 생성함
+  - `200 OK`: 이미 발급된 공유 토큰을 그대로 반환함
+  - `400 Bad Request`: 잘못된 `gameId` UUID
+  - `401 Unauthorized`: 인증 실패
+  - `404 Not Found`: 게임이 없거나 타 기기 소유
+  - `429 Too Many Requests`: `RATE_LIMITED` (`shares:ip`, `shares:device`)
+
+응답 예시 (`201 Created` 또는 `200 OK`):
+
+```json
+{
+  "token": "k9p3QxR7mN2vL8wZ1cB4fH6jT0yU5dA9eS3gK1mP8qW"
+}
+```
+
+### `GET /api/shared/games/:token`
+
+공유 토큰으로 게임 상세, 참가 배우, 연기 기록을 인증 없이 조회합니다. 응답 구조는 `GET /api/games/:gameId`와 동일하며, 각 `performances[]` 항목에 인증 없이 재생할 수 있는 `videoUrl`(영상이 없으면 `null`)을 추가합니다. 기기 식별자는 포함하지 않습니다.
+
+- 인증: 없음
+- 경로 파라미터: `token` (43자 base64url 공유 토큰)
+- 공통 응답 헤더: `Cache-Control: no-store`
+- 상태 코드:
+  - `200 OK`: 공유 게임 상세 반환
+  - `404 Not Found`: 토큰 형식이 잘못되었거나 해당 토큰이 존재하지 않음(게임 삭제 포함)
+
+응답 예시 (`200 OK`):
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "status": "completed",
+  "line": "지금 나한테 거짓말하는 거야?",
+  "emotions": ["분노", "수줍음", "공포", "기쁨"],
+  "scorer": "mock",
+  "consentVersion": "v1",
+  "consentedAt": "2026-04-16T06:20:00.000Z",
+  "createdAt": "2026-04-16T06:20:00.000Z",
+  "completedAt": "2026-04-16T06:25:12.000Z",
+  "players": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "position": 0,
+      "name": "수빈",
+      "totalScore": 356,
+      "finalRank": 1,
+      "performances": [
+        {
+          "id": "a7b8c9d0-1111-4222-8333-444444444444",
+          "playerId": "11111111-1111-4111-8111-111111111111",
+          "roundNo": 1,
+          "status": "scored",
+          "faceScore": 45,
+          "voiceScore": 24,
+          "actingScore": 18,
+          "score": 87,
+          "comment": "눈빛과 억양에서 감정이 진하게 전해졌어요.",
+          "hasVideo": true,
+          "hasThumbnail": true,
+          "model": "mock-v1",
+          "promptVersion": "v1",
+          "scoringDurationMs": 2840,
+          "createdAt": "2026-04-16T06:21:05.000Z",
+          "scoredAt": "2026-04-16T06:21:08.000Z",
+          "videoUrl": "/api/shared/games/k9p3QxR7mN2vL8wZ1cB4fH6jT0yU5dA9eS3gK1mP8qW/performances/a7b8c9d0-1111-4222-8333-444444444444/video"
+        },
+        {
+          "id": "b8c9d0e1-2222-4333-8444-555555555555",
+          "playerId": "11111111-1111-4111-8111-111111111111",
+          "roundNo": 2,
+          "status": "scored",
+          "faceScore": 0,
+          "voiceScore": 0,
+          "actingScore": 0,
+          "score": 0,
+          "comment": "이 장면의 점수를 계산하지 못했어요.",
+          "hasVideo": false,
+          "hasThumbnail": false,
+          "model": null,
+          "promptVersion": null,
+          "scoringDurationMs": 0,
+          "createdAt": "2026-04-16T06:22:10.000Z",
+          "scoredAt": "2026-04-16T06:22:10.000Z",
+          "videoUrl": null
+        }
+      ]
+    }
+  ]
+}
+```
+
+### `GET /api/shared/games/:token/performances/:performanceId/video`
+
+공유 토큰이 가리키는 게임에 속한 연기 영상을 인증 없이 스트리밍합니다. 요청할 때마다 DB에서 `token`이 가리키는 게임의 연기인지 확인하므로 공유하지 않은 게임의 영상이나 다른 게임의 영상은 열 수 없습니다. 10분 만료 서명 URL 대신 공유 토큰을 검증하므로 공유 페이지를 오래 열어 두어도 재생되며, 게임을 삭제하면 즉시 `404`가 됩니다.
+
+- 인증: 없음
+- 경로 파라미터: `token` (43자 base64url 공유 토큰), `performanceId` (UUID)
+- 요청 헤더 (선택): `Range: bytes=<start>-<end>`, `Range: bytes=<start>-`, `Range: bytes=-<suffix>`
+- 공통 응답 헤더:
+  - `Cache-Control: no-store`
+  - `X-Content-Type-Options: nosniff`
+  - `Accept-Ranges: bytes`
+- 상태 코드:
+  - `200 OK`: 전체 영상 스트리밍
+  - `206 Partial Content`: 유효한 `Range` 요청
+  - `400 Bad Request`: 잘못된 `performanceId` UUID
+  - `404 Not Found`: 잘못되었거나 없는 토큰, 해당 게임에 속하지 않은 연기, 영상 없음, 또는 게임 삭제됨
+  - `416 Range Not Satisfiable`: 유효하지 않거나 범위를 벗어난 `Range` 헤더 (`Content-Range: bytes */<total>`)
+
+### `POST /api/games/:gameId/photos`
+
+QR 코드 공유용 JPEG 사진 1장을 업로드하고 32바이트 무작위 base64url(43자) 공유 토큰을 반환합니다. 파일은 `<MEDIA_DIR>/games/<gameId>/photos/<photoId>.jpg`에 저장되어 게임 삭제와 고아 디렉터리 정리가 함께 적용됩니다.
+
+- 인증: `Authorization: Bearer <token>`
+- 요청 형식: `multipart/form-data`
+- 경로 파라미터: `gameId` (UUID)
+- 멀티파트 파일 필드:
+  - `photo` (필수, 1개): 최대 5 MiB(`5242880` bytes). 선언 MIME 타입이 `image/jpeg`이고 파일 앞 3바이트 시그니처가 JPEG(`FF D8 FF`)여야 합니다.
+- 중복 제거와 상한:
+  - 스트리밍 단계에서 본문의 SHA-256 해시를 계산합니다. 같은 게임에 같은 내용(SHA-256)의 사진을 다시 올리면 새 파일을 저장하지 않고 기존 토큰을 반환합니다.
+  - 게임당 서로 다른 공유 사진은 최대 20장까지 저장할 수 있으며 초과 시 `409 CONFLICT`를 반환합니다.
+  - DB 트랜잭션에서 `games` 행에 `FOR UPDATE` 잠금을 잡아 동시 업로드에서도 중복 제거와 20장 상한을 지키며, 업로드 도중 게임이 삭제되면 임시 파일과 커밋 파일이 남지 않습니다.
+- 상태 코드:
+  - `201 Created`: 새 사진 저장 및 토큰 발급
+  - `200 OK`: 같은 게임에 동일 SHA-256 사진이 이미 있어 기존 토큰 반환
+  - `400 Bad Request`: 잘못된 `gameId`, `photo` 누락, 중복 `photo` 파트, 허용되지 않은 파일 필드명, 빈 파일
+  - `401 Unauthorized`: 인증 실패
+  - `404 Not Found`: 게임이 없거나 타 기기 소유
+  - `409 Conflict`: 게임당 공유 사진 20장 상한 초과
+  - `413 Payload Too Large`: 5 MiB 초과
+  - `415 Unsupported Media Type`: `multipart/form-data` 아님, `image/jpeg` 외 MIME 타입, 또는 JPEG 매직 바이트 불일치
+  - `429 Too Many Requests`: `RATE_LIMITED` (`photos:ip`, `photos:device`)
+
+응답 예시 (`201 Created` 또는 `200 OK`):
+
+```json
+{
+  "token": "m4zT1pR6xN3qS0yB5eD8hJ2lV7aW9fC4gU6iM0oP3sY"
+}
+```
+
+### `GET /api/shared/photos/:token`
+
+공유 토큰으로 업로드된 JPEG 사진을 인증 없이 반환합니다.
+
+- 인증: 없음
+- 경로 파라미터: `token` (43자 base64url 공유 토큰)
+- 공통 응답 헤더:
+  - `Content-Type: image/jpeg`
+  - `Cache-Control: no-store`
+  - `X-Content-Type-Options: nosniff`
+  - `Accept-Ranges: bytes`
+- 상태 코드:
+  - `200 OK`: 전체 JPEG 바이너리 반환
+  - `206 Partial Content`: 유효한 `Range` 요청
+  - `404 Not Found`: 토큰 형식이 잘못되었거나 없는 토큰(게임 삭제 포함)
+  - `416 Range Not Satisfiable`: 유효하지 않거나 범위를 벗어난 `Range` 헤더
+
 ### `DELETE /api/games/:gameId`
 
-게임 1판의 DB 레코드(`games`, `players`, `performances`)와 디스크 미디어 디렉터리(`<MEDIA_DIR>/games/<gameId>`)를 삭제합니다.
+게임 1판의 DB 레코드(`games`, `players`, `performances`, `game_shares`, `shared_photos`)와 디스크 미디어 디렉터리(`<MEDIA_DIR>/games/<gameId>`)를 삭제합니다.
 
 - 인증: `Authorization: Bearer <token>`
 - 경로 파라미터: `gameId` (UUID)
@@ -587,6 +762,6 @@ Content-Length: 65536
 - 상태 코드: `204 No Content`, `400 Bad Request`, `401 Unauthorized`, `404 Not Found`
 - 동시성 안전성:
   - 삭제 전 `ScoringQueue.cancelGame(gameId)`를 호출해 대기 중인 작업을 큐에서 제거하고 진행 중인 채점의 `AbortController`를 중단합니다.
-  - `DELETE FROM games`는 진행 중인 업로드의 `FOR SHARE` 잠금이나 채점 저장의 `FOR UPDATE` 잠금이 끝난 뒤 실행되며, `ON DELETE CASCADE`로 하위 `players`와 `performances`를 함께 삭제합니다.
-  - DB 삭제 이후 디스크 디렉터리 제거가 중단되더라도 다음 서버 시작 시 `games` 테이블에 없는 `<MEDIA_DIR>/games/<UUID>` 디렉터리를 자동 정리합니다. UUID 형식이 아닌 항목은 건드리지 않습니다.
+  - `DELETE FROM games`는 진행 중인 업로드나 공유 토큰 발급의 `FOR SHARE` 잠금, 채점 저장이나 사진 업로드의 `FOR UPDATE` 잠금이 끝난 뒤 실행되며, `ON DELETE CASCADE`로 하위 `players`, `performances`, `game_shares`, `shared_photos`를 함께 삭제합니다.
+  - DB 삭제 이후 `<MEDIA_DIR>/games/<gameId>`(영상, 썸네일, `photos/` 공유 사진 포함)를 제거하며, 디스크 제거가 중단되더라도 다음 서버 시작 시 `games` 테이블에 없는 `<MEDIA_DIR>/games/<UUID>` 디렉터리를 자동 정리합니다. UUID 형식이 아닌 항목은 건드리지 않습니다.
   - 삭제 후에도 `daily_scoring_usage`의 당일 카운트는 감소하지 않습니다.

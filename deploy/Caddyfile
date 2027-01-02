@@ -23,8 +23,14 @@
 		format filter {
 			wrap json
 			fields {
-				request>uri regexp `^([^?]*)\?.*$` "$1"
-				request>headers>Referer regexp `^([^?]*)\?.*$` "$1"
+				request>uri multi_regexp {
+					regexp `^([^?]*)\?.*$` "$1"
+					regexp `^(/+(?:api/shared/(?:games|photos)|game|photo)/)[^/?#]+` "$1[REDACTED]"
+				}
+				request>headers>Referer multi_regexp {
+					regexp `^([^?]*)\?.*$` "$1"
+					regexp `((?:^|://[^/]+)/+(?:api/shared/(?:games|photos)|game|photo)/)[^/?#]+` "$1[REDACTED]"
+				}
 				request>headers>Authorization delete
 			}
 		}

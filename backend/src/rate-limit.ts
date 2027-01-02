@@ -26,6 +26,10 @@ export const DEFAULT_RATE_LIMITS = {
   'uploads:device': { max: 120, windowMs: FIFTEEN_MINUTES_MS },
   'rescore:ip': { max: 300, windowMs: FIFTEEN_MINUTES_MS },
   'rescore:device': { max: 30, windowMs: FIFTEEN_MINUTES_MS },
+  'shares:ip': { max: 600, windowMs: FIFTEEN_MINUTES_MS },
+  'shares:device': { max: 60, windowMs: FIFTEEN_MINUTES_MS },
+  'photos:ip': { max: 2000, windowMs: FIFTEEN_MINUTES_MS },
+  'photos:device': { max: 120, windowMs: FIFTEEN_MINUTES_MS },
 } as const satisfies Record<string, RateLimitRule>
 
 export type RateLimitScope = keyof typeof DEFAULT_RATE_LIMITS

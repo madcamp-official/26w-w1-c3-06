@@ -1,6 +1,6 @@
 # 백엔드 DB 스키마
 
-이 문서는 `backend/migrations/001_initial.sql`과 `backend/migrations/002_allow_two_players.sql`에 구현된 PostgreSQL 16 스키마와 설계 근거를 정리합니다.
+이 문서는 `backend/migrations/001_initial.sql`, `backend/migrations/002_allow_two_players.sql`, `backend/migrations/003_share_links_and_photos.sql`에 구현된 PostgreSQL 16 스키마와 설계 근거를 정리합니다.
 
 ## ERD
 
@@ -8,6 +8,8 @@
 erDiagram
     devices ||--o{ games : "owns"
     games ||--|{ players : "has"
+    games ||--o| game_shares : "shares"
+    games ||--o{ shared_photos : "publishes"
     players ||--o{ performances : "records"
 
     devices {
@@ -63,6 +65,23 @@ erDiagram
     daily_scoring_usage {
         date usage_date PK
         int count
+    }
+
+    game_shares {
+        uuid game_id PK,FK
+        text token UK
+        timestamptz created_at
+    }
+
+    shared_photos {
+        uuid id PK
+        uuid game_id FK
+        text token UK
+        text content_sha256
+        text photo_path
+        text photo_mime
+        int byte_size
+        timestamptz created_at
     }
 ```
 
@@ -163,6 +182,35 @@ UTC 날짜별 채점 요청 누적 횟수를 관리하는 운영 테이블입니
 | `usage_date` | `DATE` | `NOT NULL` | 없음 | `PRIMARY KEY` | UTC 기준 날짜 (`(now() AT TIME ZONE 'UTC')::date`) |
 | `count` | `INT` | `NOT NULL` | `0` | `CHECK (count >= 0)` | 해당 날짜에 예약된 채점 실행 횟수 |
 
+### `game_shares`
+
+외부 공유가 활성화된 게임의 공유 링크 토큰을 게임당 1개 저장합니다 (`003_share_links_and_photos.sql`).
+
+| 컬럼 | 타입 | NULL | 기본값 | 제약조건 | 설명 |
+|---|---|---|---|---|---|
+| `game_id` | `UUID` | `NOT NULL` | 없음 | `PRIMARY KEY`, `REFERENCES games(id) ON DELETE CASCADE` | 공유된 게임 ID (게임당 1개) |
+| `token` | `TEXT` | `NOT NULL` | 없음 | `UNIQUE`, `CHECK (token ~ '^[A-Za-z0-9_-]{43}$')` | `randomBytes(32)` base64url 공유 토큰 |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL` | `now()` | 없음 | 공유 토큰 최초 생성 시각 |
+
+### `shared_photos`
+
+게임별로 업로드된 QR 공유용 JPEG 사진 메타데이터와 토큰을 저장합니다 (`003_share_links_and_photos.sql`).
+
+| 컬럼 | 타입 | NULL | 기본값 | 제약조건 | 설명 |
+|---|---|---|---|---|---|
+| `id` | `UUID` | `NOT NULL` | `gen_random_uuid()` | `PRIMARY KEY` | 공유 사진 ID |
+| `game_id` | `UUID` | `NOT NULL` | 없음 | `REFERENCES games(id) ON DELETE CASCADE` | 소속 게임 ID |
+| `token` | `TEXT` | `NOT NULL` | 없음 | `UNIQUE`, `CHECK (token ~ '^[A-Za-z0-9_-]{43}$')` | `randomBytes(32)` base64url 공유 토큰 |
+| `content_sha256` | `TEXT` | `NOT NULL` | 없음 | `CHECK (content_sha256 ~ '^[0-9a-f]{64}$')` | JPEG 파일 본문의 SHA-256 hex 해시 |
+| `photo_path` | `TEXT` | `NOT NULL` | 없음 | `CHECK (photo_path = btrim(photo_path) AND char_length(photo_path) > 0)` | `MEDIA_DIR` 기준 사진 상대 경로 (`games/<gameId>/photos/<id>.jpg`) |
+| `photo_mime` | `TEXT` | `NOT NULL` | 없음 | `CHECK (photo_mime IN ('image/jpeg'))` | 검증된 사진 MIME 타입 |
+| `byte_size` | `INT` | `NOT NULL` | 없음 | `CHECK (byte_size BETWEEN 1 AND 5242880)` | 사진 바이트 크기 (최대 5 MiB) |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL` | `now()` | 없음 | 사진 업로드 시각 |
+
+테이블 제약조건은 다음과 같습니다.
+
+- `UNIQUE (game_id, content_sha256)` (같은 게임 내 동일 내용 사진 중복 저장 방지 및 `game_id` 기준 개수 조회 지원)
+
 ## 인덱스 목록
 
 기본 키와 `UNIQUE` 제약이 자동으로 만드는 인덱스 외에 아래 5개 인덱스를 정의합니다.
@@ -177,9 +225,9 @@ UTC 날짜별 채점 요청 누적 횟수를 관리하는 운영 테이블입니
 
 ## README 초기 Supabase 스키마와의 차이
 
-`README.md`의 초기 DB 설계는 Supabase와 브라우저 직접 연동 전제를 기준으로 작성되었습니다. 현재 구현(`backend/migrations/001_initial.sql`, `002_allow_two_players.sql`)은 단일 VM PostgreSQL과 Fastify API 서버 구조에 맞게 다음과 같이 변경되었습니다.
+`README.md`의 초기 DB 설계는 Supabase와 브라우저 직접 연동 전제를 기준으로 작성되었습니다. 현재 구현(`backend/migrations/001_initial.sql`, `002_allow_two_players.sql`, `003_share_links_and_photos.sql`)은 단일 VM PostgreSQL과 Fastify API 서버 구조에 맞게 다음과 같이 변경되었습니다.
 
-| 항목 | README 초기 스키마 (Supabase) | 현재 백엔드 스키마 (`001`~`002`) |
+| 항목 | README 초기 스키마 (Supabase) | 현재 백엔드 스키마 (`001`~`003`) |
 |---|---|---|
 | 기기 인증 | `games.client_id UUID` 평문 헤더(`X-Client-Id`) 기반 | `devices` 테이블 분리, SHA-256 `token_hash` 저장, `games.device_id` FK |
 | 접근 제어 | Supabase RLS (`ENABLE ROW LEVEL SECURITY`) | RLS 제거, Fastify API에서 `device_id` 조건으로 격리 |
@@ -188,13 +236,17 @@ UTC 날짜별 채점 요청 누적 횟수를 관리하는 운영 테이블입니
 | ID 생성 방식 | `games.id`, `players.id` 모두 서버 `DEFAULT gen_random_uuid()` | 클라이언트가 생성한 UUID를 수신해 `POST /api/games` 재시도 멱등성 보장 |
 | 게임 메타데이터 | `line`, `emotions`, `status`, 시각 컬럼만 보유 | `player_count`, `scorer`, `consent_version`, `consented_at`, 감정 4개 중복 금지 및 `completed_at` 일관성 제약 추가 |
 | 연기 상태 및 미디어 | `status` 3종(`pending`, `scored`, `failed`), `video_path`만 보유 | `scoring` 상태 추가, `video_mime`, `thumbnail_path`, `thumbnail_mime`, `model`, `prompt_version`, `scoring_duration_ms`, `created_at`, `scored_at` 및 상태 불변식 제약 추가 |
-| 운영 테이블 | 없음 | 일일 할당량 관리용 `daily_scoring_usage`, 마이그레이션 추적용 `schema_migrations` 추가 |
+| 운영 테이블 | 없음 | 일일 할당량 관리용 `daily_scoring_usage`, 마이그레이션 추적용 `schema_migrations`, 게임 및 사진 공유용 `game_shares`·`shared_photos` 추가 |
 
 ## 설계 근거
 
 ### `devices.token_hash`에 원문 토큰을 저장하지 않는 이유
 
 `POST /api/devices`는 32바이트 무작위 토큰을 base64url 문자열로 발급한 뒤 SHA-256 hex 해시(`token_hash`)만 `devices`에 저장합니다. 데이터베이스 백업이나 조회 로그가 노출되어도 원문 Bearer 토큰을 복원할 수 없으며, 인증 시 `token_hash`의 `UNIQUE` 인덱스로 상수 시간 내에 기기를 찾습니다.
+
+### `devices.token_hash`와 달리 공유 토큰 원문을 저장하는 이유
+
+`POST /api/devices`는 기기 Bearer 토큰을 1회만 반환하므로 `devices.token_hash`에 SHA-256 해시만 저장합니다. 반면 `POST /api/games/:gameId/share`와 `POST /api/games/:gameId/photos`는 같은 게임이나 같은 사진(SHA-256)을 다시 요청할 때 동일한 공유 URL을 재반환해야 하므로 `game_shares.token`과 `shared_photos.token`에 32바이트 무작위 base64url 토큰 원문을 저장합니다. 대신 이 토큰이 접근 로그에 남지 않도록 Fastify 로거와 `deploy/Caddyfile` 모두에서 경로 토큰을 `[REDACTED]`로 가립니다.
 
 ### `play_order` 컬럼을 제외한 이유
 
@@ -224,7 +276,9 @@ UTC 날짜별 채점 요청 누적 횟수를 관리하는 운영 테이블입니
 - 누락 라운드 기록(`PUT .../rounds/:round/missing`): `games` 행에 `FOR UPDATE` 잠금을 잡고 `performances` 삽입 후 `finalizeGameIfReady`를 호출합니다.
 - 재채점 요청(`POST /api/games/:gameId/rescore`): `games` 행에 `FOR UPDATE` 잠금을 잡은 뒤 실패한 `performances`를 조회해 할당량을 예약하고 `pending`으로 되돌립니다.
 - 채점 결과 저장 및 게임 완료(`ScoringQueue.persistScored`, `finalizeGameIfReady`): `games` 행에 `FOR UPDATE` 잠금을 잡은 뒤 `performances`를 `scored`로 갱신합니다. 모든 연기(`player_count * 4`)가 `scored`에 도달하면 같은 트랜잭션 안에서 `players.total_score`와 `players.final_rank`를 계산하고 `games.status`를 `'completed'`로 바꿉니다.
-- 게임 삭제(`DELETE /api/games/:gameId`): `scoringQueue.cancelGame`으로 대기 및 진행 중인 채점을 중단한 뒤 `DELETE FROM games`로 행 잠금을 획득해 `ON DELETE CASCADE`로 `players`와 `performances`를 함께 지우고 미디어 디렉터리를 정리합니다. DB 커밋 뒤 디스크 정리 전에 장애가 나더라도 다음 서버 시작 시 `games` 테이블에 없는 `<MEDIA_DIR>/games/<UUID>` 디렉터리를 삭제합니다. UUID 형식이 아닌 항목은 유지합니다.
+- 공유 링크 발급(`POST /api/games/:gameId/share`): `games` 행에 `FOR SHARE` 잠금을 잡은 뒤 `INSERT INTO game_shares ... ON CONFLICT (game_id) DO NOTHING`으로 동시 요청에서도 게임당 단 하나의 토큰만 발급하고 같은 토큰을 반환합니다.
+- 공유 사진 업로드(`POST /api/games/:gameId/photos`): 임시 파일로 스트리밍하며 SHA-256을 계산한 뒤 트랜잭션 안에서 `games` 행에 `FOR UPDATE` 잠금을 잡습니다. 같은 게임의 동시 사진 업로드와 삭제를 직렬화하여 SHA-256 중복 확인, 20장 상한 검사, 디스크 커밋(`rename`)을 원자적으로 처리합니다.
+- 게임 삭제(`DELETE /api/games/:gameId`): `scoringQueue.cancelGame`으로 대기 및 진행 중인 채점을 중단한 뒤 `DELETE FROM games`로 행 잠금을 획득해 `ON DELETE CASCADE`로 `players`, `performances`, `game_shares`, `shared_photos`를 함께 지우고 미디어 디렉터리를 정리합니다. DB 커밋 뒤 디스크 정리 전에 장애가 나더라도 다음 서버 시작 시 `games` 테이블에 없는 `<MEDIA_DIR>/games/<UUID>` 디렉터리를 삭제합니다. UUID 형식이 아닌 항목은 유지합니다.
 
 ### 마이그레이션 전략
 

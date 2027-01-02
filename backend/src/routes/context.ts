@@ -3,12 +3,14 @@ import type { FastifyRequest } from 'fastify'
 import type { Pool, PoolClient } from 'pg'
 import { authenticateDevice } from '../auth.js'
 import type { AppConfig } from '../config.js'
-import type {
-  GameStatus,
-  PerformanceResponse,
-  PerformanceStatus,
-  PlayerSummaryResponse,
-  ScorerKind,
+import {
+  gameDetailResponseSchema,
+  type GameDetailResponse,
+  type GameStatus,
+  type PerformanceResponse,
+  type PerformanceStatus,
+  type PlayerSummaryResponse,
+  type ScorerKind,
 } from '../contracts.js'
 import type { MediaStorage } from '../media/storage.js'
 import type { RateLimitConfig, RateLimiter, RateLimitScope } from '../rate-limit.js'
@@ -142,6 +144,44 @@ export function mapPerformanceRow(row: PerformanceRow): PerformanceResponse {
     createdAt: toIsoString(row.created_at),
     scoredAt: row.scored_at !== null ? toIsoString(row.scored_at) : null,
   }
+}
+
+export async function loadGameDetail(pool: Pool, game: GameRow): Promise<GameDetailResponse> {
+  const playersRes = await pool.query<PlayerRow>(
+    'SELECT * FROM players WHERE game_id = $1 ORDER BY position ASC',
+    [game.id],
+  )
+  const performancesRes = await pool.query<PerformanceRow>(
+    `SELECT pf.*
+     FROM performances pf
+     JOIN players pl ON pl.id = pf.player_id
+     WHERE pl.game_id = $1
+     ORDER BY pf.round_no ASC`,
+    [game.id],
+  )
+
+  const byPlayer = new Map<string, PerformanceResponse[]>()
+  for (const perf of performancesRes.rows) {
+    const list = byPlayer.get(perf.player_id) ?? []
+    list.push(mapPerformanceRow(perf))
+    byPlayer.set(perf.player_id, list)
+  }
+
+  return gameDetailResponseSchema.parse({
+    id: game.id,
+    status: game.status,
+    line: game.line,
+    emotions: game.emotions,
+    scorer: game.scorer,
+    consentVersion: game.consent_version,
+    consentedAt: toIsoString(game.consented_at),
+    createdAt: toIsoString(game.created_at),
+    completedAt: game.completed_at !== null ? toIsoString(game.completed_at) : null,
+    players: playersRes.rows.map((player) => ({
+      ...mapPlayerSummaryRow(player),
+      performances: byPlayer.get(player.id) ?? [],
+    })),
+  })
 }
 
 export async function reserveDailyScoringQuota(

@@ -53,6 +53,62 @@ async function handleSignMediaRequest(
   return reply.status(200).send(signedMediaUrlResponseSchema.parse(signed))
 }
 
+export interface StreamMediaFileOptions {
+  readonly relativePath: string
+  readonly mimeType: string
+  readonly cacheControl: string
+}
+
+export async function streamMediaFile(
+  ctx: RouteContext,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  options: StreamMediaFileOptions,
+): Promise<FastifyReply> {
+  const fullPath = ctx.storage.resolvePath(options.relativePath)
+  let fileSize: number
+  try {
+    const fileStat = await stat(fullPath)
+    if (!fileStat.isFile()) {
+      throw new AppError(404, 'NOT_FOUND', 'Media not found')
+    }
+    fileSize = fileStat.size
+  } catch (err) {
+    if (err instanceof AppError) {
+      throw err
+    }
+    throw new AppError(404, 'NOT_FOUND', 'Media not found')
+  }
+
+  reply.header('Cache-Control', options.cacheControl)
+  reply.header('X-Content-Type-Options', 'nosniff')
+  reply.header('Accept-Ranges', 'bytes')
+
+  const rangeHeader = typeof request.headers.range === 'string' ? request.headers.range : undefined
+  const parsedRange = parseByteRange(rangeHeader, fileSize)
+
+  if (parsedRange.kind === 'unsatisfiable') {
+    reply.header('Content-Range', `bytes */${fileSize}`)
+    return reply
+      .status(416)
+      .send(formatErrorBody('RANGE_NOT_SATISFIABLE', 'Requested byte range is not satisfiable'))
+  }
+
+  if (parsedRange.kind === 'partial') {
+    const length = parsedRange.end - parsedRange.start + 1
+    reply.header('Content-Type', options.mimeType)
+    reply.header('Content-Range', `bytes ${parsedRange.start}-${parsedRange.end}/${fileSize}`)
+    reply.header('Content-Length', String(length))
+    return reply
+      .status(206)
+      .send(createReadStream(fullPath, { start: parsedRange.start, end: parsedRange.end }))
+  }
+
+  reply.header('Content-Type', options.mimeType)
+  reply.header('Content-Length', String(fileSize))
+  return reply.status(200).send(createReadStream(fullPath))
+}
+
 async function handleStreamSignedMedia(
   ctx: RouteContext,
   request: FastifyRequest,
@@ -90,48 +146,11 @@ async function handleStreamSignedMedia(
     throw new AppError(404, 'NOT_FOUND', 'Media not found')
   }
 
-  const fullPath = ctx.storage.resolvePath(media.media_path)
-  let fileSize: number
-  try {
-    const fileStat = await stat(fullPath)
-    if (!fileStat.isFile()) {
-      throw new AppError(404, 'NOT_FOUND', 'Media not found')
-    }
-    fileSize = fileStat.size
-  } catch (err) {
-    if (err instanceof AppError) {
-      throw err
-    }
-    throw new AppError(404, 'NOT_FOUND', 'Media not found')
-  }
-
-  reply.header('Cache-Control', 'private')
-  reply.header('X-Content-Type-Options', 'nosniff')
-  reply.header('Accept-Ranges', 'bytes')
-
-  const rangeHeader = typeof request.headers.range === 'string' ? request.headers.range : undefined
-  const parsedRange = parseByteRange(rangeHeader, fileSize)
-
-  if (parsedRange.kind === 'unsatisfiable') {
-    reply.header('Content-Range', `bytes */${fileSize}`)
-    return reply
-      .status(416)
-      .send(formatErrorBody('RANGE_NOT_SATISFIABLE', 'Requested byte range is not satisfiable'))
-  }
-
-  if (parsedRange.kind === 'partial') {
-    const length = parsedRange.end - parsedRange.start + 1
-    reply.header('Content-Type', media.media_mime)
-    reply.header('Content-Range', `bytes ${parsedRange.start}-${parsedRange.end}/${fileSize}`)
-    reply.header('Content-Length', String(length))
-    return reply
-      .status(206)
-      .send(createReadStream(fullPath, { start: parsedRange.start, end: parsedRange.end }))
-  }
-
-  reply.header('Content-Type', media.media_mime)
-  reply.header('Content-Length', String(fileSize))
-  return reply.status(200).send(createReadStream(fullPath))
+  return streamMediaFile(ctx, request, reply, {
+    relativePath: media.media_path,
+    mimeType: media.media_mime,
+    cacheControl: 'private',
+  })
 }
 
 export function registerMediaRoutes(app: FastifyInstance, ctx: RouteContext): void {

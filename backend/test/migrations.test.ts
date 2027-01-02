@@ -109,7 +109,11 @@ describe('PostgreSQL migrations and schema constraints', () => {
 
   it('applies migrations idempotently and handles concurrent runners safely', async () => {
     const first = await runMigrations(db.pool)
-    expect(first).toEqual(['001_initial.sql', '002_allow_two_players.sql'])
+    expect(first).toEqual([
+      '001_initial.sql',
+      '002_allow_two_players.sql',
+      '003_share_links_and_photos.sql',
+    ])
 
     const second = await runMigrations(db.pool)
     expect(second).toEqual([])
@@ -440,7 +444,10 @@ describe('PostgreSQL migrations and schema constraints', () => {
       expect(beforePerformances).toHaveLength(28)
 
       const upgradeApplied = await runMigrations(upgradeDb.pool)
-      expect(upgradeApplied).toEqual(['002_allow_two_players.sql'])
+      expect(upgradeApplied).toEqual([
+        '002_allow_two_players.sql',
+        '003_share_links_and_photos.sql',
+      ])
 
       const afterGames = (
         await upgradeDb.pool.query('SELECT * FROM games ORDER BY created_at ASC, id ASC')
@@ -496,6 +503,179 @@ describe('PostgreSQL migrations and schema constraints', () => {
     } finally {
       await rm(only001Dir, { recursive: true, force: true })
       await brokenDb.close()
+    }
+  }, 30_000)
+
+  it('enforces game_shares and shared_photos constraints and cascades on game deletion', async () => {
+    const deviceId = await insertDevice(db, 'e')
+    const gameAId = await insertGame(db, deviceId, { playerCount: 2 })
+    const gameBId = await insertGame(db, deviceId, { playerCount: 2 })
+    const validTokenA = 'A'.repeat(43)
+    const validTokenB = 'B'.repeat(43)
+    const validPhotoTokenA = 'C'.repeat(43)
+    const validPhotoTokenB = 'D'.repeat(43)
+    const shaA = '1'.repeat(64)
+    const shaB = '2'.repeat(64)
+
+    await expect(
+      db.pool.query('INSERT INTO game_shares (game_id, token) VALUES ($1, $2)', [
+        gameAId,
+        'too-short',
+      ]),
+    ).rejects.toMatchObject({ code: '23514' })
+
+    await expect(
+      db.pool.query('INSERT INTO game_shares (game_id, token) VALUES ($1, $2)', [
+        gameAId,
+        `${'A'.repeat(42)}!`,
+      ]),
+    ).rejects.toMatchObject({ code: '23514' })
+
+    await db.pool.query('INSERT INTO game_shares (game_id, token) VALUES ($1, $2)', [
+      gameAId,
+      validTokenA,
+    ])
+
+    await expect(
+      db.pool.query('INSERT INTO game_shares (game_id, token) VALUES ($1, $2)', [
+        gameAId,
+        validTokenB,
+      ]),
+    ).rejects.toMatchObject({ code: '23505' })
+
+    await expect(
+      db.pool.query('INSERT INTO game_shares (game_id, token) VALUES ($1, $2)', [
+        gameBId,
+        validTokenA,
+      ]),
+    ).rejects.toMatchObject({ code: '23505' })
+
+    await expect(
+      db.pool.query(
+        `INSERT INTO shared_photos (game_id, token, content_sha256, photo_path, photo_mime, byte_size)
+         VALUES ($1, $2, $3, $4, 'image/png', 100)`,
+        [gameAId, validPhotoTokenA, shaA, `games/${gameAId}/photos/p1.jpg`],
+      ),
+    ).rejects.toMatchObject({ code: '23514' })
+
+    await expect(
+      db.pool.query(
+        `INSERT INTO shared_photos (game_id, token, content_sha256, photo_path, photo_mime, byte_size)
+         VALUES ($1, $2, $3, $4, 'image/jpeg', 5242881)`,
+        [gameAId, validPhotoTokenA, shaA, `games/${gameAId}/photos/p1.jpg`],
+      ),
+    ).rejects.toMatchObject({ code: '23514' })
+
+    await expect(
+      db.pool.query(
+        `INSERT INTO shared_photos (game_id, token, content_sha256, photo_path, photo_mime, byte_size)
+         VALUES ($1, $2, 'not-a-sha256', $3, 'image/jpeg', 100)`,
+        [gameAId, validPhotoTokenA, `games/${gameAId}/photos/p1.jpg`],
+      ),
+    ).rejects.toMatchObject({ code: '23514' })
+
+    await db.pool.query(
+      `INSERT INTO shared_photos (game_id, token, content_sha256, photo_path, photo_mime, byte_size)
+       VALUES ($1, $2, $3, $4, 'image/jpeg', 1024)`,
+      [gameAId, validPhotoTokenA, shaA, `games/${gameAId}/photos/p1.jpg`],
+    )
+
+    await expect(
+      db.pool.query(
+        `INSERT INTO shared_photos (game_id, token, content_sha256, photo_path, photo_mime, byte_size)
+         VALUES ($1, $2, $3, $4, 'image/jpeg', 1024)`,
+        [gameAId, validPhotoTokenB, shaA, `games/${gameAId}/photos/p2.jpg`],
+      ),
+    ).rejects.toMatchObject({ code: '23505' })
+
+    await db.pool.query(
+      `INSERT INTO shared_photos (game_id, token, content_sha256, photo_path, photo_mime, byte_size)
+       VALUES ($1, $2, $3, $4, 'image/jpeg', 2048)`,
+      [gameAId, validPhotoTokenB, shaB, `games/${gameAId}/photos/p2.jpg`],
+    )
+
+    await db.pool.query('DELETE FROM games WHERE id = $1', [gameAId])
+
+    const remainingShares = await db.pool.query('SELECT * FROM game_shares WHERE game_id = $1', [
+      gameAId,
+    ])
+    const remainingPhotos = await db.pool.query('SELECT * FROM shared_photos WHERE game_id = $1', [
+      gameAId,
+    ])
+    expect(remainingShares.rows).toEqual([])
+    expect(remainingPhotos.rows).toEqual([])
+  })
+
+  it('applies 003 cleanly onto a 001+002 database with existing game data intact', async () => {
+    const upgradeDb = await createTestDatabase({ migrate: false })
+    const pre003Dir = await mkdtemp(path.join(os.tmpdir(), 'actor-party-mig-001-002-'))
+
+    try {
+      await copyFile(
+        path.join(MIGRATIONS_DIR, '001_initial.sql'),
+        path.join(pre003Dir, '001_initial.sql'),
+      )
+      await copyFile(
+        path.join(MIGRATIONS_DIR, '002_allow_two_players.sql'),
+        path.join(pre003Dir, '002_allow_two_players.sql'),
+      )
+
+      const initialApplied = await runMigrations(upgradeDb.pool, pre003Dir)
+      expect(initialApplied).toEqual(['001_initial.sql', '002_allow_two_players.sql'])
+
+      const deviceId = await insertDevice(upgradeDb, 'f')
+      const gameId = await insertGame(upgradeDb, deviceId, {
+        playerCount: 2,
+        status: 'completed',
+        completedAt: new Date('2026-04-16T03:00:00.000Z'),
+      })
+      const playerId = await insertPlayer(upgradeDb, gameId, {
+        position: 0,
+        name: '기존배우',
+        totalScore: 320,
+        finalRank: 1,
+      })
+      await upgradeDb.pool.query(
+        `INSERT INTO performances (
+           player_id, round_no, status, face_score, voice_score, acting_score,
+           comment, video_path, video_mime, model, prompt_version, scoring_duration_ms, scored_at
+         )
+         VALUES ($1, 1, 'scored', 40, 24, 16, '기존 연기 기록', $2, 'video/webm', 'mock-v1', 'v1', 10, now())`,
+        [playerId, `games/${gameId}/${playerId}-1.webm`],
+      )
+
+      const beforeGames = (await upgradeDb.pool.query('SELECT * FROM games ORDER BY id ASC')).rows
+      const beforePlayers = (await upgradeDb.pool.query('SELECT * FROM players ORDER BY id ASC')).rows
+      const beforePerformances = (
+        await upgradeDb.pool.query('SELECT * FROM performances ORDER BY id ASC')
+      ).rows
+
+      const applied003 = await runMigrations(upgradeDb.pool)
+      expect(applied003).toEqual(['003_share_links_and_photos.sql'])
+
+      expect((await upgradeDb.pool.query('SELECT * FROM games ORDER BY id ASC')).rows).toEqual(
+        beforeGames,
+      )
+      expect((await upgradeDb.pool.query('SELECT * FROM players ORDER BY id ASC')).rows).toEqual(
+        beforePlayers,
+      )
+      expect(
+        (await upgradeDb.pool.query('SELECT * FROM performances ORDER BY id ASC')).rows,
+      ).toEqual(beforePerformances)
+
+      const shareToken = 'E'.repeat(43)
+      await upgradeDb.pool.query('INSERT INTO game_shares (game_id, token) VALUES ($1, $2)', [
+        gameId,
+        shareToken,
+      ])
+      const shareRes = await upgradeDb.pool.query<{ token: string }>(
+        'SELECT token FROM game_shares WHERE game_id = $1',
+        [gameId],
+      )
+      expect(shareRes.rows[0]?.token).toBe(shareToken)
+    } finally {
+      await rm(pre003Dir, { recursive: true, force: true })
+      await upgradeDb.close()
     }
   }, 30_000)
 })

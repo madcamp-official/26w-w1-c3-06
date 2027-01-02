@@ -87,6 +87,10 @@ describe('RateLimiter', () => {
       'uploads:device': { max: 120, windowMs: fifteenMinutesMs },
       'rescore:ip': { max: 300, windowMs: fifteenMinutesMs },
       'rescore:device': { max: 30, windowMs: fifteenMinutesMs },
+      'shares:ip': { max: 600, windowMs: fifteenMinutesMs },
+      'shares:device': { max: 60, windowMs: fifteenMinutesMs },
+      'photos:ip': { max: 2000, windowMs: fifteenMinutesMs },
+      'photos:device': { max: 120, windowMs: fifteenMinutesMs },
     })
   })
 })

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import type { Dirent } from 'node:fs'
 import { mkdir, open, readdir, rename, rm, unlink, type FileHandle } from 'node:fs/promises'
 import path from 'node:path'
@@ -13,6 +13,7 @@ export interface StagedMediaFile {
   readonly tempPath: string
   readonly size: number
   readonly head: Buffer
+  readonly sha256: string
 }
 
 function isEnoent(err: unknown): boolean {
@@ -62,6 +63,13 @@ export class MediaStorage {
     return `games/${gameId}/${performanceId}${suffix}`
   }
 
+  photoRelativePath(gameId: string, photoId: string, ext: string): string {
+    if (!UUID_REGEX.test(gameId) || !UUID_REGEX.test(photoId) || !EXT_REGEX.test(ext)) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Invalid media path parameters')
+    }
+    return `games/${gameId}/photos/${photoId}.${ext}`
+  }
+
   async stageStream(stream: Readable, maxBytes: number): Promise<StagedMediaFile> {
     const tmpDir = path.join(this.rootDir, '.tmp')
     await mkdir(tmpDir, { recursive: true })
@@ -71,6 +79,7 @@ export class MediaStorage {
     let size = 0
     const headParts: Buffer[] = []
     let headLen = 0
+    const hash = createHash('sha256')
 
     try {
       handle = await open(tempPath, 'wx')
@@ -102,6 +111,7 @@ export class MediaStorage {
         }
 
         await writeFullBuffer(handle, chunk)
+        hash.update(chunk)
         size += chunk.length
       }
 
@@ -124,6 +134,7 @@ export class MediaStorage {
         tempPath,
         size,
         head: Buffer.concat(headParts, headLen),
+        sha256: hash.digest('hex'),
       }
     } catch (err) {
       if (handle) {
