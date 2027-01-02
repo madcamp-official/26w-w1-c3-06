@@ -346,7 +346,7 @@ npm ci
 npm run dev
 ```
 
-Vite가 표시한 localhost 주소를 엽니다. 카메라와 마이크 없이 개발 화면을 확인할 때는 주소 뒤에 `?fakeCamera=1`을 붙입니다. `?fakeCamera=blocked`로 연결 실패 화면을 확인할 수 있습니다. 두 옵션은 Vite 개발 서버에서만 작동합니다.
+Vite가 표시한 localhost 주소를 엽니다. 카메라와 마이크 없이 개발 화면을 확인할 때는 주소 뒤에 `?fakeCamera=1`을 붙입니다. `?fakeCamera=blocked`로 연결 실패 화면을 확인할 수 있습니다. `?failScoring=1`은 1라운드 채점을 일부러 실패시킵니다. 게임이 끝난 뒤 자동 재채점까지 실패하고, 결과 화면에서 **다시 시도**를 누르면 성공합니다. 함께 쓰려면 `?fakeCamera=1&failScoring=1`처럼 연결합니다. 이 옵션들은 Vite 개발 서버에서만 작동합니다.
 
 ```bash
 npm test
