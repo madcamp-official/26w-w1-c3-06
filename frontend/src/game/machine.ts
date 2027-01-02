@@ -7,7 +7,7 @@ export const duration = {
   drawn: 5000,
   start: 2000,
   intro: 3000,
-  next: 5000,
+  next: 3000,
   /** The longest wait for scores. Scoring goes on behind the next rounds after that. */
   scoring: 12_000,
   review: 5000,
