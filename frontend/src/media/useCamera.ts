@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type BlockedDevices, endedDevices, findBlockedDevices } from './devices'
+import { type BlockedDevices, findBlockedDevices } from './devices'
 
 interface Camera {
   stream: MediaStream
@@ -23,6 +23,7 @@ async function requestCamera(): Promise<Camera> {
 export type CameraStatus = 'idle' | 'loading' | 'ready' | 'blocked'
 
 const noneBlocked: BlockedDevices = { camera: false, microphone: false }
+const allBlocked: BlockedDevices = { camera: true, microphone: true }
 
 export function useCamera() {
   const [status, setStatus] = useState<CameraStatus>('idle')
@@ -44,40 +45,49 @@ export function useCamera() {
   }, [release])
 
   const connect = useCallback(async () => {
-    release()
-    const attempt = version.current
-    setStream(null)
-    setBlocked(noneBlocked)
-    setStatus('loading')
-    try {
-      const camera = await requestCamera()
-      if (version.current !== attempt) {
-        camera.release()
-        return
+    async function open() {
+      release()
+      const attempt = version.current
+      setStream(null)
+      setBlocked(noneBlocked)
+      setStatus('loading')
+      try {
+        const camera = await requestCamera()
+        if (version.current !== attempt) {
+          camera.release()
+          return
+        }
+        current.current = camera
+        const disconnected = () => {
+          if (version.current !== attempt) return
+          release()
+          setStream(null)
+          setStatus('loading')
+          void diagnose(true)
+        }
+        for (const track of camera.stream.getTracks()) track.addEventListener('ended', disconnected, { once: true })
+        if (camera.stream.getTracks().some(track => track.readyState === 'ended')) {
+          disconnected()
+          return
+        }
+        setStream(camera.stream)
+        setStatus('ready')
+      } catch {
+        if (version.current === attempt) await diagnose(false)
       }
-      current.current = camera
-      const disconnected = () => {
-        if (version.current !== attempt) return
-        // Releasing stops every track, so note which one ended first.
-        setBlocked(endedDevices(camera.stream))
-        release()
-        setStream(null)
-        setStatus('blocked')
-      }
-      for (const track of camera.stream.getTracks()) track.addEventListener('ended', disconnected, { once: true })
-      if (camera.stream.getTracks().some(track => track.readyState === 'ended')) {
-        disconnected()
-        return
-      }
-      setStream(camera.stream)
-      setStatus('ready')
-    } catch {
+    }
+
+    async function diagnose(wasConnected: boolean) {
+      const attempt = version.current
+      const devices = fakeCameraMode ? allBlocked : await findBlockedDevices()
       if (version.current !== attempt) return
-      const devices = fakeCameraMode ? { camera: true, microphone: true } : await findBlockedDevices()
-      if (version.current !== attempt) return
-      setBlocked(devices)
+      // Unplugging a headset moves the microphone to another device, which is ready to use.
+      if (!devices && wasConnected) return open()
+      setBlocked(devices ?? allBlocked)
       setStatus('blocked')
     }
+
+    await open()
   }, [release])
 
   useEffect(() => release, [release])

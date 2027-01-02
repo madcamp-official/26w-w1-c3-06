@@ -10,32 +10,34 @@ export function deviceNames({ camera, microphone }: BlockedDevices) {
   return microphone ? '마이크' : '카메라'
 }
 
-async function isBlocked(kind: Kind) {
+type Access = 'available' | 'blocked' | 'undecided'
+
+async function checkAccess(kind: Kind): Promise<Access> {
   try {
     const name = (kind === 'video' ? 'camera' : 'microphone') as PermissionName
     const { state } = await navigator.permissions.query({ name })
+    if (state === 'denied') return 'blocked'
     // Asking again after a dismissed prompt would only show the prompt again.
-    if (state !== 'granted') return true
+    if (state === 'prompt') return 'undecided'
   } catch {
     // Some browsers cannot report these permissions, so try the device itself.
   }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ [kind]: true })
     stream.getTracks().forEach(track => track.stop())
-    return false
+    return 'available'
   } catch {
-    return true
+    return 'blocked'
   }
 }
 
-// A combined request fails as a whole, so check each device to tell which one is the problem.
-export async function findBlockedDevices(): Promise<BlockedDevices> {
-  const camera = await isBlocked('video')
-  const microphone = await isBlocked('audio')
-  return camera || microphone ? { camera, microphone } : { camera: true, microphone: true }
-}
-
-export function endedDevices(stream: MediaStream): BlockedDevices {
-  const ended = (track: MediaStreamTrack) => track.readyState === 'ended'
-  return { camera: stream.getVideoTracks().some(ended), microphone: stream.getAudioTracks().some(ended) }
+// Requests fail as a whole, and Chrome ends both tracks when either permission is turned off,
+// so check each device to tell which one is the problem.
+export async function findBlockedDevices(): Promise<BlockedDevices | null> {
+  const video = await checkAccess('video')
+  const audio = await checkAccess('audio')
+  for (const access of ['blocked', 'undecided']) {
+    if (video === access || audio === access) return { camera: video === access, microphone: audio === access }
+  }
+  return null
 }

@@ -33,6 +33,18 @@ it('does not prompt again after a dismissed request', async () => {
   expect(getUserMedia).not.toHaveBeenCalled()
 })
 
+it('leaves out an undecided device when another one is certainly blocked', async () => {
+  stubDevices({ camera: 'denied', microphone: 'prompt' })
+  expect(await findBlockedDevices()).toEqual({ camera: true, microphone: false })
+  stubDevices({ camera: 'prompt', microphone: 'granted' })
+  expect(await findBlockedDevices()).toEqual({ camera: true, microphone: false })
+})
+
+it('reports nothing when both devices work', async () => {
+  stubDevices({ camera: 'granted', microphone: 'granted' })
+  expect(await findBlockedDevices()).toBeNull()
+})
+
 it('finds a missing device, also without permission support', async () => {
   stubDevices({ camera: 'granted', microphone: 'granted' }, ['audio'])
   expect(await findBlockedDevices()).toEqual({ camera: false, microphone: true })
