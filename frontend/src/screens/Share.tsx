@@ -3,7 +3,8 @@ import { audio } from '../audio/player'
 import type { GameRecord } from '../game/machine'
 import { actorResults, standings } from '../game/results'
 import type { ShareService } from '../services/share'
-import { savePhoto, usePhoto, type SharePhoto } from '../share/usePhoto'
+import { savePhoto } from '../share/photoFile'
+import { usePhoto, type SharePhoto } from '../share/usePhoto'
 import { Button } from '../ui/Controls'
 import { QrCode } from '../ui/QrCode'
 import { Stage } from '../ui/Stage'
@@ -102,8 +103,10 @@ function PhotoShare({ record, back, share, title, photo, file, children }: Share
         <div className={styles.side}>
           <Header title={title} back={back} />
           {children}
-          <PhoneCode record={record} photo={photo.blob} share={share} />
-          <Button data-sound="success" disabled={!photo.url} onClick={() => { if (photo.url) savePhoto(photo.url, file) }}>이 컴퓨터에 저장</Button>
+          <PhoneCode key={photo.url} record={record} photo={photo.blob} share={share} />
+          <Button data-sound="success" disabled={!photo.blob} onClick={() => {
+            if (photo.url && photo.blob) savePhoto(photo.url, file, photo.blob)
+          }}>이 컴퓨터에 저장</Button>
         </div>
       </div>
     </Stage>
@@ -112,7 +115,7 @@ function PhotoShare({ record, back, share, title, photo, file, children }: Share
 
 export function ActorShare({ record, ...props }: ShareProps) {
   const [selected, setSelected] = useState(record.actors[0].id)
-  const photo = usePhoto(record, selected)
+  const photo = usePhoto(record, selected, true)
   const name = record.actors.find(({ id }) => id === selected)?.name ?? ''
   return (
     <PhotoShare {...props} record={record} title="개인 기록 사진" photo={photo} file={`${name} 배우`}>
@@ -128,7 +131,7 @@ export function ActorShare({ record, ...props }: ShareProps) {
 }
 
 export function WinnerShare({ record, ...props }: ShareProps) {
-  const photo = usePhoto(record, null)
+  const photo = usePhoto(record, null, true)
   return <PhotoShare {...props} record={record} title="1등 사진" photo={photo} file="배우가 될 상이로다" />
 }
 

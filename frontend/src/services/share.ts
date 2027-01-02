@@ -1,4 +1,5 @@
 import type { GameRecord } from '../game/machine'
+import { photoFilename } from '../share/photoFile'
 import { ApiError, type ApiClient } from './api/client'
 import type { ApiGame } from './api/types'
 
@@ -36,7 +37,7 @@ export function serverShare(
     },
     async publishPhoto(gameId, photo) {
       const form = new FormData()
-      form.set('photo', photo, 'photo.jpg')
+      form.set('photo', photo, photoFilename('photo', photo))
       const { token } = await client.request<{ token: string }>(`/games/${gameId}/photos`, { method: 'POST', form })
       return `${origin()}/photo/${token}`
     },
