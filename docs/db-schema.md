@@ -1,6 +1,6 @@
 # 백엔드 DB 스키마
 
-이 문서는 `backend/migrations/001_initial.sql`, `backend/migrations/002_allow_two_players.sql`, `backend/migrations/003_share_links_and_photos.sql`에 구현된 PostgreSQL 16 스키마와 설계 근거를 정리합니다.
+이 문서는 `backend/migrations/001_initial.sql`부터 `backend/migrations/004_allow_gif_shared_photos.sql`까지 구현된 PostgreSQL 16 스키마와 설계 근거를 정리합니다.
 
 ## ERD
 
@@ -194,16 +194,16 @@ UTC 날짜별 채점 요청 누적 횟수를 관리하는 운영 테이블입니
 
 ### `shared_photos`
 
-게임별로 업로드된 QR 공유용 JPEG 사진 메타데이터와 토큰을 저장합니다 (`003_share_links_and_photos.sql`).
+게임별로 업로드된 QR 공유용 GIF 및 JPEG 사진의 메타데이터와 토큰을 저장합니다. 003에서 테이블을 도입했고, 004에서 기존 JPEG 레코드를 보존하면서 GIF를 허용합니다.
 
 | 컬럼 | 타입 | NULL | 기본값 | 제약조건 | 설명 |
 |---|---|---|---|---|---|
 | `id` | `UUID` | `NOT NULL` | `gen_random_uuid()` | `PRIMARY KEY` | 공유 사진 ID |
 | `game_id` | `UUID` | `NOT NULL` | 없음 | `REFERENCES games(id) ON DELETE CASCADE` | 소속 게임 ID |
 | `token` | `TEXT` | `NOT NULL` | 없음 | `UNIQUE`, `CHECK (token ~ '^[A-Za-z0-9_-]{43}$')` | `randomBytes(32)` base64url 공유 토큰 |
-| `content_sha256` | `TEXT` | `NOT NULL` | 없음 | `CHECK (content_sha256 ~ '^[0-9a-f]{64}$')` | JPEG 파일 본문의 SHA-256 hex 해시 |
-| `photo_path` | `TEXT` | `NOT NULL` | 없음 | `CHECK (photo_path = btrim(photo_path) AND char_length(photo_path) > 0)` | `MEDIA_DIR` 기준 사진 상대 경로 (`games/<gameId>/photos/<id>.jpg`) |
-| `photo_mime` | `TEXT` | `NOT NULL` | 없음 | `CHECK (photo_mime IN ('image/jpeg'))` | 검증된 사진 MIME 타입 |
+| `content_sha256` | `TEXT` | `NOT NULL` | 없음 | `CHECK (content_sha256 ~ '^[0-9a-f]{64}$')` | 사진 파일 본문의 SHA-256 hex 해시 |
+| `photo_path` | `TEXT` | `NOT NULL` | 없음 | `CHECK (photo_path = btrim(photo_path) AND char_length(photo_path) > 0)` | `MEDIA_DIR` 기준 사진 상대 경로 (`games/<gameId>/photos/<id>.<gif 또는 jpg>`) |
+| `photo_mime` | `TEXT` | `NOT NULL` | 없음 | `CHECK (photo_mime IN ('image/jpeg', 'image/gif'))` | 검증된 사진 MIME 타입 |
 | `byte_size` | `INT` | `NOT NULL` | 없음 | `CHECK (byte_size BETWEEN 1 AND 5242880)` | 사진 바이트 크기 (최대 5 MiB) |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL` | `now()` | 없음 | 사진 업로드 시각 |
 
@@ -225,9 +225,9 @@ UTC 날짜별 채점 요청 누적 횟수를 관리하는 운영 테이블입니
 
 ## README 초기 Supabase 스키마와의 차이
 
-`README.md`의 초기 DB 설계는 Supabase와 브라우저 직접 연동 전제를 기준으로 작성되었습니다. 현재 구현(`backend/migrations/001_initial.sql`, `002_allow_two_players.sql`, `003_share_links_and_photos.sql`)은 단일 VM PostgreSQL과 Fastify API 서버 구조에 맞게 다음과 같이 변경되었습니다.
+`README.md`의 초기 DB 설계는 Supabase와 브라우저 직접 연동 전제를 기준으로 작성되었습니다. 현재 구현(`backend/migrations/001_initial.sql`, `002_allow_two_players.sql`, `003_share_links_and_photos.sql`, `004_allow_gif_shared_photos.sql`)은 단일 VM PostgreSQL과 Fastify API 서버 구조에 맞게 다음과 같이 변경되었습니다.
 
-| 항목 | README 초기 스키마 (Supabase) | 현재 백엔드 스키마 (`001`~`003`) |
+| 항목 | README 초기 스키마 (Supabase) | 현재 백엔드 스키마 (`001`~`004`) |
 |---|---|---|
 | 기기 인증 | `games.client_id UUID` 평문 헤더(`X-Client-Id`) 기반 | `devices` 테이블 분리, SHA-256 `token_hash` 저장, `games.device_id` FK |
 | 접근 제어 | Supabase RLS (`ENABLE ROW LEVEL SECURITY`) | RLS 제거, Fastify API에서 `device_id` 조건으로 격리 |
