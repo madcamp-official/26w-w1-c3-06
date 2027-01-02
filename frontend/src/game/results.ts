@@ -38,3 +38,13 @@ export function actorResults(record: GameRecord): ActorResult[] {
 export function standings(record: GameRecord) {
   return rank(actorResults(record).sort((a, b) => a.lastTake - b.lastTake), result => result.total)
 }
+
+/** Everyone who shares first place, in the order of the game setup, and the rest by place. */
+export function podium(record: GameRecord) {
+  const places = standings(record)
+  const order = (id: string) => record.actors.findIndex(actor => actor.id === id)
+  return {
+    winners: places.filter(({ place }) => place === 1).map(({ item }) => item).sort((a, b) => order(a.actor.id) - order(b.actor.id)),
+    others: places.filter(({ place }) => place > 1),
+  }
+}
