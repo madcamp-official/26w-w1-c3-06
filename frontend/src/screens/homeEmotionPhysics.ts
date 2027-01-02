@@ -4,7 +4,7 @@ import { drawHomeFaces, homeFaceScale, type HomeFace } from './homeEmotionLayout
 
 const { Bodies, Body, Composite, Engine, Query, Sleeping, Vertices } = Matter
 const step = 1000 / 120
-const releaseInterval = 88
+const releaseWindow = 2000
 const edge = 256
 
 interface Sprite extends HomeFace {
@@ -47,16 +47,18 @@ function buttonBodies(buttons: DOMRect[]) {
 
 export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement, spriteClass: string) {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const sprites: Sprite[] = drawHomeFaces().map(face => {
+  const sprites: Sprite[] = drawHomeFaces(layer.clientWidth, layer.clientHeight).map(face => {
     const image = new Image()
     image.src = emotionIcon(face.emotion)
     image.alt = ''
     image.className = spriteClass
     return { ...face, image }
   })
+  const releaseInterval = releaseWindow / (sprites.length - 1)
   const engine = Engine.create({ enableSleeping: true, positionIterations: 10, velocityIterations: 8 })
   let boundaries: Matter.Body[] = []
   let obstacles: ReturnType<typeof buttonBodies> = []
+  let buttonRects: DOMRect[] = []
   let width = 0
   let height = 0
   let scale = 1
@@ -111,7 +113,10 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
           const dx = x - other.x
           if (Math.abs(dx) < gap) y = Math.min(y, other.y - Math.sqrt(gap ** 2 - dx ** 2))
         }
-        const score = y - Math.abs(x - target) * 0.27
+        const overlapsButton = buttonRects.some(button =>
+          x + radius > button.left && x - radius < button.right &&
+          y + radius > button.top && y - radius < button.bottom + 6)
+        const score = y - Math.abs(x - target) * 0.27 - (overlapsButton ? width + height : 0)
         if (score > best.score) best = { x, y, score }
       }
       const body = sprite.body ?? addSprite(sprite, best.x, best.y)
@@ -196,11 +201,11 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
     const nextWidth = layer.clientWidth
     const nextHeight = layer.clientHeight
     if (!nextWidth || !nextHeight) return
-    const buttons = Array.from(actions.querySelectorAll('button'), button => button.getBoundingClientRect())
+    buttonRects = Array.from(actions.querySelectorAll('button'), button => button.getBoundingClientRect())
     const resized = width !== nextWidth || height !== nextHeight
-    const clearance = Math.max(1, nextHeight - Math.min(...buttons.map(button => button.top)))
+    const clearance = Math.max(1, nextHeight - Math.min(...buttonRects.map(button => button.top)))
     const nextScale = resized ? homeFaceScale(sprites, nextWidth, nextHeight, clearance) : scale
-    obstacles = buttonBodies(buttons)
+    obstacles = buttonBodies(buttonRects)
     const buttonColliders = obstacles.map(({ body }) => body)
     for (const body of boundaries) Composite.remove(engine.world, body)
     const wall = { isStatic: true, friction: 0.36, restitution: 0.1 }
