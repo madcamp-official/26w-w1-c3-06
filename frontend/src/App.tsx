@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { useGlobalAudio, usePhaseAudio, type ResultScreen } from './audio/useAudio'
 import { gameAnnouncement } from './game/announcement'
 import { drawGame } from './game/draw'
 import type { Actor, GameRecord } from './game/machine'
@@ -80,6 +81,13 @@ function Play({ session, again, home, stream, stop }: GameSessionProps & { strea
     : ['draw', 'spin', 'drawn', 'start'].includes(phase.kind) ? drawPath
     : roundPath
 
+  const resultScreen: ResultScreen = destination === winnerPath ? 'winner'
+    : destination === bestPath ? 'best'
+    : destination === resultPath ? 'result'
+    : 'share'
+
+  usePhaseAudio(phase, game.round, resultScreen)
+
   useEffect(() => {
     if (pathname !== destination) navigate({ pathname: destination, search }, { replace: true })
   }, [destination, navigate, pathname, search])
@@ -119,6 +127,7 @@ function Play({ session, again, home, stream, stop }: GameSessionProps & { strea
 }
 
 export function App() {
+  useGlobalAudio()
   const { pathname, search, state } = useLocation()
   const navigate = useNavigate()
   const [consent, setConsent] = useState(false)
