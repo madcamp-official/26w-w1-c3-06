@@ -30,7 +30,7 @@ describe('shouldTransitionPhase', () => {
       { kind: 'record', since: 0 },
       { kind: 'next', since: 0 },
       { kind: 'retake' },
-      { kind: 'scoring' },
+      { kind: 'scoring', since: 2000 },
       { kind: 'result', completedAt: 0, save: 'pending' },
     ]
     for (const phase of nonTransitionPhases) {

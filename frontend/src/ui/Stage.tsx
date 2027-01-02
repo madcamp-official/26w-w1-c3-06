@@ -21,9 +21,11 @@ export const stageAsset = (name: string) => `/design/stage/${name}.svg`
 
 const gameTitle = '누가 배우가 될 상인가'
 
-export function Stage({ children, color, screen, title }: {
+export function Stage({ children, color, recording = false, screen, title }: {
   children: ReactNode
   color?: string
+  /** The red stage that shows that the camera is filming. */
+  recording?: boolean
   screen: string
   title: string
 }) {
@@ -45,7 +47,7 @@ export function Stage({ children, color, screen, title }: {
   }, [])
 
   const palette = color ? { '--scene-color': color, '--scene-ink': stageInk(color) } as CSSProperties : undefined
-  const viewportClass = color ? `${styles.viewport} ${styles.color}` : styles.viewport
+  const viewportClass = [styles.viewport, color && styles.color, recording && styles.recording].filter(Boolean).join(' ')
   return (
     <div ref={viewport} className={viewportClass} style={palette}>
       <main ref={main} tabIndex={-1} aria-label={title || gameTitle} className={styles.stage} data-screen={screen}>
@@ -55,6 +57,6 @@ export function Stage({ children, color, screen, title }: {
   )
 }
 
-export function NumberArt({ value, className }: { value: number; className?: string }) {
-  return <img key={value} className={`${styles.number} ${className ?? ''}`} src={stageAsset(`number-${value}`)} alt={String(value)} />
+export function NumberArt({ value, recording = false }: { value: number; recording?: boolean }) {
+  return <img key={value} className={styles.number} src={stageAsset(`number-${value}${recording ? '-recording' : ''}`)} alt={String(value)} />
 }

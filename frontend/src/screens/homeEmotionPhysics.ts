@@ -74,7 +74,7 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
   const releaseInterval = releaseWindow / (sprites.length - 1)
   const engine = Engine.create({ enableSleeping: true, positionIterations: 10, velocityIterations: 8 })
   const grips = new Map<number, Grip>()
-  // Held discs pass behind the buttons; on a phone the buttons would block the way up.
+  // Discs here pass behind the buttons: held ones, and on a phone those too big for the gap beside a button.
   const passing = new Set<Matter.Body>()
   let boundaries: Matter.Body[] = []
   let obstacles: ReturnType<typeof buttonBodies> = []
@@ -88,6 +88,16 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
   let previousTime: number | undefined
   let lag = 0
   let lastMotion = 0
+
+  function passBehindButtons(body: Matter.Body) {
+    passing.add(body)
+    body.collisionFilter.mask = everything & ~buttonCategory
+  }
+
+  function fitsBesideButtons(body: Matter.Body) {
+    const gap = Math.min(...obstacles.flatMap(({ body: { bounds } }) => [bounds.min.x, layer.clientWidth - bounds.max.x]))
+    return 2 * (body.circleRadius ?? 0) + 4 < gap
+  }
 
   function setSize(sprite: Sprite) {
     // The SVGs have a transparent border around the colored disc.
@@ -105,6 +115,7 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
       sleepThreshold: 38,
     }, 48)
     sprite.body = body
+    if (!fitsBesideButtons(body)) passBehindButtons(body)
     setSize(sprite)
     layer.append(sprite.image)
     Composite.add(engine.world, body)
@@ -177,8 +188,7 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
       pointer,
       offset: { x: body.position.x - pointer.x, y: body.position.y - pointer.y },
     })
-    passing.add(body)
-    body.collisionFilter.mask = everything & ~buttonCategory
+    passBehindButtons(body)
     wakeAll()
     schedule()
   }
@@ -217,7 +227,7 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
   function restoreButtonContact() {
     const buttons = obstacles.map(({ body }) => body)
     for (const body of passing) {
-      if (isHeld(body) || Query.collides(body, buttons).length > 0) continue
+      if (isHeld(body) || !fitsBesideButtons(body) || Query.collides(body, buttons).length > 0) continue
       body.collisionFilter.mask = everything
       passing.delete(body)
     }
@@ -329,6 +339,7 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
         const y = Math.min(nextHeight - radius, Math.max(-radius - 5, nextHeight - (height - body.position.y) * ratio))
         Body.scale(body, ratio, ratio)
         Body.setPosition(body, { x, y })
+        if (!fitsBesideButtons(body)) passBehindButtons(body)
       }
       if (resized || Query.collides(body, buttonColliders).length) {
         Sleeping.set(body, false)

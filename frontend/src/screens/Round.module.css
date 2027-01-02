@@ -8,6 +8,7 @@
 .order li { min-height: 67px; padding: 12px 16px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #ffffff25; color: white; font-size: 22px; }
 .order li[data-current='true'] { background: white; color: var(--night); }
 .order strong, .reviewMeta strong { min-width: 0; overflow-wrap: anywhere; line-height: 1.08; }
+.order li[data-done='true'] { background: #ffffff12; color: var(--on-stage-muted); }
 .order li span { flex: 0 0 auto; color: var(--on-stage-muted); font-size: 16px; font-weight: 800; }
 .order li[data-current='true'] span { color: var(--violet); }
 .horizontal { top: 660px; left: 72px; width: 1136px; display: flex; gap: 16px; }
@@ -22,21 +23,25 @@
 .header li[data-done='true'] img { opacity: .7; }
 .done { flex: 0 0 auto; font-size: 17px; }
 .take { position: absolute; top: 136px; left: 56px; width: 892px; height: 640px; padding: 12px; background: var(--raised); border-radius: 20px; }
+.filming { background: white; }
 .camera { position: relative; height: 548px; overflow: hidden; border-radius: 12px; }
 .nextCamera { height: 616px; }
-.nextCamera video { object-position: center; }
+/* The picture is mirrored, so this moves it to the right, away from the name. */
+.nextCamera video { object-position: left; }
 .rec, .nameTag { position: absolute; left: 20px; border-radius: 12px; font-weight: 900; }
-.rec { top: 20px; display: flex; gap: 10px; align-items: center; padding: 9px 14px; background: var(--night); color: white; font-size: 20px; }
-.rec i { width: 12px; height: 12px; background: #ff4961; border-radius: 50%; }
+.rec { top: 20px; display: flex; gap: 10px; align-items: center; padding: 9px 14px; background: var(--recording); color: white; font-size: 20px; }
+.rec i { width: 12px; height: 12px; background: white; border-radius: 50%; }
 .nameTag { font-family: var(--display-font); bottom: 18px; background: white; color: var(--night); padding: 8px 16px; font-size: 28px; }
-.nextActor { position: absolute; inset: 0 auto 0 0; width: 495px; padding: 0 32px 0 44px; display: flex; flex-direction: column; justify-content: center; gap: 6px; color: var(--night); background: linear-gradient(90deg, #e9e1ff 8%, #e9e1ffe0 65%, transparent); }
+.nextActor { position: absolute; inset: 0 auto 0 0; width: 495px; padding: 0 32px 0 44px; display: flex; flex-direction: column; justify-content: center; gap: 6px; color: var(--night); background: linear-gradient(90deg, var(--lilac-deep) 50%, #bfacf2b0 78%, transparent); }
 .nextActor p { font-family: var(--display-font); font-size: 40px; font-weight: 900; }
-.nextActor strong { font-family: var(--display-font); font-size: 91px; line-height: .98; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.nextActor strong { font-family: var(--display-font); font-size: var(--name-size); line-height: .98; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .nextActor span { font-weight: 800; font-size: 22px; }
 .retake strong { margin-bottom: 8px; font-size: 64px; }
 .retake button { align-self: flex-start; margin-top: 18px; }
-.progress { margin: 28px 12px 0; height: 24px; border-radius: 12px; background: #1e0a5240; overflow: hidden; }
-.progress i { display: block; height: 100%; border-radius: inherit; transition: width 90ms linear; }
+.progress { margin: 28px 12px 0; height: 24px; border-radius: 12px; background: var(--recording-track); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--recording); border-radius: inherit; transition: width 90ms linear; }
+[data-screen^='record'] .header li:not([aria-current]) { background: #1e0a5240; }
+[data-screen^='record'] .order li[data-current='true'] span { color: var(--recording); }
 .clock { position: absolute; top: 545px; left: 980px; width: 244px; display: grid; justify-items: center; gap: 4px; font-size: 22px; font-weight: 850; }
 .clock img { width: 154px; height: 200px; }
 .reviewTitle { position: absolute; top: 133px; left: 56px; right: 56px; display: flex; justify-content: space-between; align-items: center; }
@@ -47,6 +52,8 @@
 .reviewCard { height: calc(560px - (var(--place, 1) - 1) * 40px); padding: 10px 10px 20px; border-radius: 20px 20px 0 0; background: var(--raised); animation: rise 550ms cubic-bezier(.2,.75,.22,1) both; }
 .reviewCard[data-light='true'] { background: white; color: var(--night); }
 .reviewVideo { height: 280px; border-radius: 12px; overflow: hidden; }
+/* Two wide cards would cut off the top and bottom of the square video. */
+.reviews[data-actors='2'] video { object-fit: contain; }
 .reviewMeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 13px 0; font-size: 22px; font-weight: 850; }
 .reviewMeta span { white-space: nowrap; }
 .score { font-family: var(--display-font); font-size: 54px; line-height: 1.1; font-weight: 950; padding: 0 12px; }
@@ -90,7 +97,8 @@
   .rec, .nameTag { font-size: 16px; left: 8px; padding: 5px 8px; }
   .rec { top: 8px; }
   .nameTag { bottom: 8px; }
-  .nextActor { width: min(100%, 460px); padding: 12px; background: #e9e1ffe0; }
+  /* The name sits below the face, so the actor can still see themselves. */
+  .nextActor { inset: auto 0 0; width: auto; padding: 36px 12px 12px; gap: 2px; background: linear-gradient(0deg, var(--lilac-deep) 62%, transparent); }
   .nextActor strong { font-size: clamp(24px, 5vw, 48px); }
   .nextActor p, .nextActor span { font-size: 18px; }
   .retake { overflow-y: auto; justify-content: safe center; }
@@ -120,6 +128,8 @@
   .dialogueSlot h1 { font-size: clamp(17px, 2.65vw, 26px); }
   .take { float: left; width: 64%; }
   .camera, .nextCamera { height: 59vh; }
+  .nextActor { inset: 0 auto 0 0; width: 54%; padding: 12px; background: linear-gradient(90deg, var(--lilac-deep) 62%, transparent); }
+  .nextActor strong { font-size: clamp(20px, 3.4vw, 34px); }
   .order:not(.horizontal), .clock { width: 34%; float: right; margin: 0 0 6px; gap: 4px; }
   .order li { min-height: 36px; }
 }

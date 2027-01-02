@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { audio } from '../audio/player'
 import { recordScene } from '../media/recording'
 import { type RecordRepository, saveOnce } from '../services/records'
-import { rateScene, type ScoringService } from '../services/scoring'
+import type { ScoringService } from '../services/scoring'
 import { finishGame } from './finish'
 import { createGame, currentActor, deadline, gameReducer, type Actor } from './machine'
+import { createTakeScorer } from './takes'
 
 export function useGame(
   id: string,
@@ -16,6 +17,9 @@ export function useGame(
   const [game, dispatch] = useReducer(gameReducer, { id, actors }, input => createGame(input.id, input.actors))
   const [now, setNow] = useState(() => performance.now())
   const [save] = useState(() => saveOnce(records))
+  const [takes] = useState(() => createTakeScorer(scoring))
+  const latest = useRef(game)
+  useEffect(() => { latest.current = game }, [game])
   const camera = useRef(stream)
   const phase = game.phase
   const actor = currentActor(game)
@@ -29,7 +33,10 @@ export function useGame(
   useEffect(() => {
     const controller = new AbortController()
     session.current = controller
-    return () => controller.abort()
+    return () => {
+      // A finished game still scores and saves its takes after the players leave.
+      if (latest.current.phase.kind !== 'result') controller.abort()
+    }
   }, [])
 
   useEffect(() => {
@@ -80,7 +87,7 @@ export function useGame(
       dispatch({ type: 'recorded', round, turn, video, lengthMs, now: performance.now() })
       if (!video) return
       const take = { gameId: id, actorId: actor.id, round, line: draw.line, emotion: draw.emotions[round] }
-      const rating = await rateScene(scoring, { ...take, video }, signal)
+      const rating = await takes.rateInBackground({ ...take, video }, signal)
       if (!signal.aborted) dispatch({ type: 'rated', round, actorId: actor.id, rating })
     }, Math.max(0, Math.ceil(end - performance.now())))
     return () => {
@@ -88,7 +95,7 @@ export function useGame(
       clearTimeout(transition)
       recorder.cancel()
     }
-  }, [actor.id, draw, end, id, phase.kind, round, scoring, turn])
+  }, [actor.id, draw, end, id, phase.kind, round, takes, turn])
 
   // A camera that disappears during a take cannot give a usable recording.
   useEffect(() => {
@@ -105,19 +112,16 @@ export function useGame(
     if (phase.kind === 'scoring') dispatch({ type: 'tick', now: performance.now(), wallTime: Date.now() })
   }, [phase.kind, scenes])
 
-  const latest = useRef(game)
-  useEffect(() => { latest.current = game }, [game])
-
   // Runs once per attempt: score what is missing, then save. Leaving the screen does not stop it.
   useEffect(() => {
     if (phase.kind !== 'result' || phase.save !== 'pending') return
     let active = true
-    void finishGame(latest.current, scoring, save, rated => { if (active) dispatch(rated) }).then(
+    void finishGame(latest.current, take => takes.rate(take), save, rated => { if (active) dispatch(rated) }).then(
       ok => { if (active) dispatch({ type: 'saved', ok }) },
       () => { if (active) dispatch({ type: 'saved', ok: false }) },
     )
     return () => { active = false }
-  }, [phase, save, scoring])
+  }, [phase, save, takes])
 
   const remaining = end === null ? 0 : Math.max(0, end - Math.max(now, 'since' in phase ? phase.since : now))
   return { game, dispatch, skipTake, unreachable, remaining, seconds: Math.max(1, Math.ceil(remaining / 1000)) }

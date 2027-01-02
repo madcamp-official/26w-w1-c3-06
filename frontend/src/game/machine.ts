@@ -8,7 +8,9 @@ export const duration = {
   start: 2000,
   intro: 3000,
   record: 5000,
-  next: 2000,
+  next: 5000,
+  /** The longest wait for scores. Scoring goes on behind the next rounds after that. */
+  scoring: 12_000,
   review: 5000,
 } as const
 
@@ -42,8 +44,8 @@ export interface GameRecord {
 }
 
 type Phase =
-  | { kind: 'draw' | 'scoring' | 'retake' }
-  | { kind: 'spin' | 'drawn' | 'start' | 'intro' | 'record' | 'next' | 'review'; since: number }
+  | { kind: 'draw' | 'retake' }
+  | { kind: 'spin' | 'drawn' | 'start' | 'intro' | 'record' | 'next' | 'scoring' | 'review'; since: number }
   | { kind: 'result'; completedAt: number; save: 'pending' | 'saved' | 'failed' }
 
 export interface Game {
@@ -101,7 +103,7 @@ function finishTake(game: Game, take: Pick<Scene, 'video' | 'lengthMs' | 'rating
     return { ...game, scenes, turn: game.turn + 1, phase: { kind: 'next', since: now } }
   }
   const rated = scenes.every(item => item.rating)
-  return { ...game, scenes, phase: rated ? { kind: 'review', since: now } : { kind: 'scoring' } }
+  return { ...game, scenes, phase: { kind: rated ? 'review' : 'scoring', since: now } }
 }
 
 export function gameReducer(game: Game, event: GameEvent): Game {
@@ -138,9 +140,13 @@ export function gameReducer(game: Game, event: GameEvent): Game {
     case 'tick': {
       const end = deadline(phase)
       if (phase.kind === 'scoring') {
-        return game.scenes.every(scene => scene.rating)
-          ? { ...game, phase: { kind: 'review', since: event.now } }
-          : game
+        const late = game.scenes.some(scene => !scene.rating)
+        if (late && end !== null && event.now < end) return game
+        return {
+          ...game,
+          scenes: late ? game.scenes.map(scene => scene.rating ? scene : { ...scene, rating: failedRating }) : game.scenes,
+          phase: { kind: 'review', since: event.now },
+        }
       }
       if (end === null || event.now < end) return game
       const since = event.now
@@ -148,7 +154,8 @@ export function gameReducer(game: Game, event: GameEvent): Game {
         case 'spin': return { ...game, phase: { kind: 'drawn', since } }
         case 'drawn': return { ...game, phase: { kind: 'start', since } }
         case 'start': return { ...game, phase: { kind: 'intro', since } }
-        case 'intro':
+        // The first actor also gets time to step in front of the camera.
+        case 'intro': return { ...game, phase: { kind: 'next', since } }
         case 'next': return { ...game, phase: { kind: 'record', since } }
         case 'review':
           return game.round === 3

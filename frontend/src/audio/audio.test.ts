@@ -168,12 +168,11 @@ describe('phaseCues', () => {
     expect(phaseCues({ kind: 'share' })).toEqual([])
   })
 
-  it('schedules intro and next final cues 500ms before recording starts', () => {
-    const intro = phaseCues({ kind: 'intro', round: 0 })
-    expect(intro[intro.length - 2]).toEqual({ at: duration.intro - 1000, sound: 'countdown', rate: 1 })
-    expect(intro[intro.length - 1]).toEqual({ at: duration.intro - 500, sound: 'countdown', rate: 1.5 })
+  it('counts down only on the screen right before recording', () => {
+    expect(phaseCues({ kind: 'intro', round: 0 }).some(item => item.sound === 'countdown')).toBe(false)
+    expect(phaseCues({ kind: 'next', turn: 0 }).some(item => item.sound === 'recordEnd')).toBe(false)
 
-    const next = phaseCues({ kind: 'next' })
+    const next = phaseCues({ kind: 'next', turn: 1 })
     expect(next[0]).toEqual({ at: 0, sound: 'recordEnd', rate: 1 })
     expect(next[next.length - 2]).toEqual({ at: duration.next - 1000, sound: 'countdown', rate: 1 })
     expect(next[next.length - 1]).toEqual({ at: duration.next - 500, sound: 'countdown', rate: 1.5 })
@@ -386,7 +385,7 @@ describe('scheduleCues', () => {
 
     let game = createGame('g1', [{ id: 'a', name: '수빈' }, { id: 'b', name: '정우' }])
     game = gameReducer(game, { type: 'draw', draw: drawGame(() => 0), now: 0 })
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       game = gameReducer(game, { type: 'tick', now: deadline(game.phase) ?? 0, wallTime: 0 })
     }
     expect(game.phase.kind).toBe('record')

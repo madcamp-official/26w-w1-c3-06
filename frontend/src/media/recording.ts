@@ -26,7 +26,8 @@ export function recordScene(stream: MediaStream | null): {
       const mimeType = mimeTypes.find(type => MediaRecorder.isTypeSupported(type))
       const active = new MediaRecorder(stream, {
         ...(mimeType ? { mimeType } : {}),
-        videoBitsPerSecond: 1_400_000,
+        videoBitsPerSecond: 600_000,
+        audioBitsPerSecond: 48_000,
       })
       active.ondataavailable = event => { if (event.data.size) chunks.push(event.data) }
       active.onstop = () => {
