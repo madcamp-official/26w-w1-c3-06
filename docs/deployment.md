@@ -25,7 +25,7 @@
 
 상시 실행 서비스의 메모리 상한 합계는 2048M이다. 스왑이 없는 3.8 GiB 호스트에서 운영체제, Docker 데몬, 이미지 빌드에 필요한 여유 메모리를 확보하기 위해 상한을 제한한다. `backend` 네트워크는 `internal: true`로 설정해 `db`가 외부 인터넷에 접근하지 못하도록 격리한다.
 
-`deploy/web.Dockerfile`의 `builder` 단계는 `npm run build` 전에 `ENV VITE_API_MODE=server`를 설정해 배포용 프론트엔드가 실제 서버 API 모드로 빌드되도록 한다. 이 변수는 빌드 단계에만 적용하며 최종 `web` 런타임 이미지나 `deploy/compose.yaml`, 로컬 개발(`frontend/`)의 기본값에는 영향을 주지 않는다.
+`deploy/web.Dockerfile`의 `builder` 단계는 `npm run build` 전에 `ENV VITE_API_MODE=server`와 `ENV VITE_SHARE_API=true`를 설정해 배포용 프론트엔드가 실제 서버 API 모드로 빌드되고 게임 기록 링크 및 사진 QR 공유 기능을 활성화하도록 한다. 이 변수들은 빌드 단계에만 적용하며 최종 `web` 런타임 이미지나 `deploy/compose.yaml`, 로컬 개발(`frontend/`)의 기본값에는 영향을 주지 않는다.
 
 ## 첫 배포 절차
 
