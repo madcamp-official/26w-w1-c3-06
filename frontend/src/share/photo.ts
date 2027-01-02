@@ -411,6 +411,7 @@ export async function openPhotoFrames(record: GameRecord, actor: ActorResult | u
 
   return {
     get animated() { return clips.some(clip => clip && clip.duration > 0) },
+    get duration() { return Math.max(0, ...clips.map(clip => clip?.duration ?? 0)) },
     close,
     renderer(outputWidth: number, outputHeight: number, readPixels = false) {
       const draw = renderer(layout, outputWidth, outputHeight, readPixels)
