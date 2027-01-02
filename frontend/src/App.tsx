@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { useGlobalAudio, usePhaseAudio, type ResultScreen } from './audio/useAudio'
 import { gameAnnouncement } from './game/announcement'
@@ -17,6 +17,9 @@ import { RoundScreen } from './screens/Round'
 import { ActorShare, LinkShare, ShareMenu, WinnerShare } from './screens/Share'
 import { SharedGame, SharedPhoto } from './screens/Shared'
 import { services } from './services'
+import { preloadSlateAssets } from './transition/loader'
+import { phaseTransitionStart } from './transition/schedule'
+import { SlateTransitionProvider, useSlateTransition } from './transition/SlateTransition'
 
 const cameraPath = '/setup/camera'
 const drawPath = '/play/draw'
@@ -68,9 +71,24 @@ function GameSession(props: GameSessionProps) {
 function Play({ session, again, home, stream, status, blocked, connect, stop }: GameSessionProps & Pick<ReturnType<typeof useCamera>, 'stream' | 'status' | 'blocked' | 'connect' | 'stop'>) {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
+  const transition = useSlateTransition()
   const [gameId] = useState(() => crypto.randomUUID())
   const { game, dispatch, skipTake, remaining, seconds, unreachable } = useGame(gameId, session.actors, stream, services.scoring, services.records)
   const phase = game.phase
+
+  useEffect(() => {
+    void preloadSlateAssets()
+  }, [])
+
+  const transitionStart = phaseTransitionStart(phase, game.round)
+  useEffect(() => {
+    if (transitionStart === null) return
+    return transition.scheduleAt(transitionStart)
+  }, [transition, transitionStart])
+
+  useEffect(() => () => {
+    transition.cancel()
+  }, [transition])
 
   useEffect(() => {
     if (phase.kind === 'result') stop()
@@ -127,13 +145,20 @@ function Play({ session, again, home, stream, status, blocked, connect, stop }: 
   return null
 }
 
-export function App() {
+function AppContent() {
   useGlobalAudio()
   const { pathname, search, state } = useLocation()
   const navigate = useNavigate()
+  const transition = useSlateTransition()
   const [consent, setConsent] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
   const insideGame = gamePaths.has(pathname)
+  const wasInsideGame = useRef(insideGame)
+
+  useEffect(() => {
+    if (wasInsideGame.current && !insideGame) transition.cancel()
+    wasInsideGame.current = insideGame
+  }, [insideGame, transition])
 
   useEffect(() => {
     if (!insideGame && !state?.showSetup) setSession(null)
@@ -165,5 +190,13 @@ export function App() {
       <Route path="/photo/:token" element={<SharedPhoto key={pathname} share={services.share} />} />
       <Route path="*" element={<Navigate to={{ pathname: '/', search }} replace />} />
     </Routes>
+  )
+}
+
+export function App() {
+  return (
+    <SlateTransitionProvider>
+      <AppContent />
+    </SlateTransitionProvider>
   )
 }

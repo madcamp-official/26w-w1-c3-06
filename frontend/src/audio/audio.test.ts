@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { drawGame } from '../game/draw'
 import { createGame, deadline, duration, gameReducer } from '../game/machine'
-import { phaseCues } from './cues'
+import { phaseCues, slateTransitionCues } from './cues'
 import {
   createAudioPlayer,
   MAX_DECODE_WAIT_MS,
@@ -179,13 +179,24 @@ describe('phaseCues', () => {
     expect(next[next.length - 1]).toEqual({ at: duration.next - 500, sound: 'countdown', rate: 1.5 })
   })
 
-  it('raises intro playback rate across the four rounds', () => {
+  it('raises intro playback rate across the four rounds at 350ms', () => {
     expect([0, 1, 2, 3].map(round => phaseCues({ kind: 'intro', round })[0])).toEqual([
-      { at: 0, sound: 'roundIntro', rate: 1 },
-      { at: 0, sound: 'roundIntro', rate: 1.06 },
-      { at: 0, sound: 'roundIntro', rate: 1.12 },
-      { at: 0, sound: 'roundIntro', rate: 1.19 },
+      { at: 350, sound: 'roundIntro', rate: 1 },
+      { at: 350, sound: 'roundIntro', rate: 1.06 },
+      { at: 350, sound: 'roundIntro', rate: 1.12 },
+      { at: 350, sound: 'roundIntro', rate: 1.19 },
     ])
+  })
+
+  it('defines slate transition sound cues and sound specs', () => {
+    expect(slateTransitionCues).toEqual([
+      { at: 0, sound: 'slateIn', rate: 1 },
+      { at: 390, sound: 'slateClap', rate: 1 },
+      { at: 660, sound: 'slateOut', rate: 1.15 },
+    ])
+    expect(sounds.slateIn).toEqual({ file: 'slate_swish.wav', volume: 0.45 })
+    expect(sounds.slateClap).toEqual({ file: 'slate_clap.wav', volume: 0.8 })
+    expect(sounds.slateOut).toEqual({ file: 'slate_swish.wav', volume: 0.35 })
   })
 
   it('computes drawn 3-2-1 countdown from duration.drawn', () => {

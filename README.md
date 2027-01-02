@@ -334,7 +334,7 @@ ALTER TABLE performances ENABLE ROW LEVEL SECURITY;
 - `frontend/src/services/`는 채점, 기록, 공유를 화면에서 분리합니다. 로컬 방식과 서버 방식이 같은 인터페이스를 따릅니다.
 - `frontend/src/share/`는 공유 사진을 브라우저에서 그립니다.
 - `frontend/public/design/`에는 Figma에서 내려받은 감정 아이콘과 벡터를 둡니다.
-- `frontend/public/sounds/`에는 효과음 음원을 둡니다([Kenney Interface Sounds](https://kenney.nl/assets/interface-sounds), CC0).
+- `frontend/public/sounds/`에는 효과음 음원을 둡니다([Kenney Interface Sounds](https://kenney.nl/assets/interface-sounds), [Casino Audio](https://kenney.nl/assets/casino-audio), [RPG Audio](https://kenney.nl/assets/rpg-audio), [Impact Sounds](https://kenney.nl/assets/impact-sounds), 모두 CC0).
 - `backend/`는 백엔드를 도입할 때 추가합니다.
 
 #### 프론트엔드 실행 방법

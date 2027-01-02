@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { scheduleSound } from '../audio/useAudio'
 import { type BlockedDevices, deviceNames } from '../media/devices'
 import { type CameraStatus, useMicrophoneLevel } from '../media/useCamera'
+import { useSlateTransition } from '../transition/SlateTransition'
 import { Button } from '../ui/Controls'
 import { Stage, stageAsset } from '../ui/Stage'
 import { CameraVideo } from '../ui/Video'
@@ -18,6 +19,7 @@ export function Camera({ stream, status, blockedDevices, retry, ready }: {
   ready: () => void
 }) {
   const level = useMicrophoneLevel(stream)
+  const transition = useSlateTransition()
   const blocked = status === 'blocked'
   const connected = status === 'ready'
   // One sound proves that the microphone works, so later pauses are fine.
@@ -35,9 +37,9 @@ export function Camera({ stream, status, blockedDevices, retry, ready }: {
   const names = deviceNames(blockedDevices)
   const deviceStatus = (deviceBlocked: boolean) => blocked ? deviceBlocked ? '차단됨' : '문제없음' : '확인 중'
   useEffect(() => {
-    if (status === 'ready') return scheduleSound('cameraReady')
-    if (status === 'blocked') return scheduleSound('cameraBlocked')
-  }, [status])
+    if (status === 'ready') return scheduleSound('cameraReady', 1, undefined, transition.getCameraSoundDelay())
+    if (status === 'blocked') return scheduleSound('cameraBlocked', 1, undefined, transition.getCameraSoundDelay())
+  }, [status, transition])
   return (
     <Stage title="카메라 및 마이크 확인" screen={blocked ? 'camera-blocked' : 'camera'}>
       <h1 className={styles.title}>{blocked ? `${names}를 켜야 시작할 수 있습니다` : '모두 화면에 들어오나요?'}</h1>

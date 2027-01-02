@@ -21,13 +21,14 @@ function onBackdrop(event: MouseEvent<HTMLDialogElement>) {
   return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom
 }
 
-export function Modal({ open, title, children, onClose, wide, compact }: {
+export function Modal({ open, title, children, onClose, wide, compact, locked }: {
   open: boolean
   title: string
   children: ReactNode
   onClose: () => void
   wide?: boolean
   compact?: boolean
+  locked?: boolean
 }) {
   const id = useId()
   const panel = useRef<HTMLDialogElement>(null)
@@ -44,15 +45,16 @@ export function Modal({ open, title, children, onClose, wide, compact }: {
   return (
     <dialog ref={panel} className={`${styles.panel} ${wide ? styles.wide : compact ? styles.narrow : ''}`}
       aria-labelledby={id}
-      onPointerDown={event => { pressedOutside.current = onBackdrop(event) }}
+      data-sound={locked ? 'none' : undefined}
+      onPointerDown={event => { pressedOutside.current = !locked && onBackdrop(event) }}
       onPointerCancel={() => { pressedOutside.current = false }}
       onClick={event => {
-        if (pressedOutside.current && onBackdrop(event)) onClose()
+        if (!locked && pressedOutside.current && onBackdrop(event)) onClose()
         pressedOutside.current = false
       }}
       onCancel={event => {
         event.preventDefault()
-        onClose()
+        if (!locked) onClose()
       }}>
       <h2 id={id}>{title}</h2>
       {children}
