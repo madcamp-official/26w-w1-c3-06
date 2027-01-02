@@ -10,6 +10,8 @@ import { serverShare } from './share'
 import type { Services } from './types'
 
 const pollMs = 1000
+/** A stalled upload is dropped and sent again with more time. */
+const uploadLimits = [15_000, 30_000, 45_000]
 const noComment = '한줄평이 없습니다.'
 
 function pause(ms: number, signal?: AbortSignal): Promise<void> {
@@ -31,10 +33,10 @@ function pause(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 /** Every write in the API is idempotent, so network and server errors are safe to repeat. */
-async function persist<T>(send: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+async function persist<T>(send: (attempt: number) => Promise<T>, signal?: AbortSignal): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await send()
+      return await send(attempt)
     } catch (error) {
       const refused = error instanceof ApiError && error.status < 500 && error.code !== 'RATE_LIMITED'
       if (signal?.aborted || refused || attempt === 3) throw error
@@ -43,11 +45,26 @@ async function persist<T>(send: () => Promise<T>, signal?: AbortSignal): Promise
   }
 }
 
+async function within<T>(ms: number, signal: AbortSignal, send: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController()
+  const stop = () => controller.abort(signal.reason)
+  if (signal.aborted) stop()
+  signal.addEventListener('abort', stop, { once: true })
+  const timer = setTimeout(() => controller.abort(new Error('The upload took too long.')), ms)
+  try {
+    return await send(controller.signal)
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', stop)
+  }
+}
+
 const unknownEmotion = (name: string): Emotion => ({ id: 0, name, category: '캐릭터', color: '#6a5e8e' })
 
 export function serverServices(client: ApiClient, { sharing = false } = {}): Services {
   const starts = new Map<string, GameStart>()
   const created = new Map<string, Promise<unknown>>()
+  const uploaded = new Set<string>()
 
   // A failed creation is forgotten, so the next take tries again.
   function create(gameId: string): Promise<unknown> {
@@ -84,19 +101,29 @@ export function serverServices(client: ApiClient, { sharing = false } = {}): Ser
   }
 
   const scoring: ScoringService = {
-    // The server may use two 30-second attempts, plus the upload and the wait in its queue.
-    timeoutMs: 90_000,
+    // The uploads may use 90 seconds and the server two 30-second attempts. The game does not wait for this.
+    timeoutMs: 150_000,
     async begin(game) {
       starts.set(game.id, game)
       await create(game.id)
     },
     async score({ video, ...take }, signal) {
       await create(take.gameId)
-      const form = new FormData()
-      // MediaRecorder adds codecs to the type, and the API accepts the bare MIME type.
-      const type = video.type.split(';')[0]
-      form.set('video', new Blob([video], { type }), type === 'video/mp4' ? 'take.mp4' : 'take.webm')
-      let performance = await persist(() => client.request<ApiPerformance>(takePath(take), { method: 'PUT', form, signal }), signal)
+      const path = takePath(take)
+      const find = async () => (await loadGame(take.gameId, signal)).players.find(player => player.id === take.actorId)?.performances
+        .find(item => item.roundNo === take.round + 1)
+      const upload = async () => {
+        const form = new FormData()
+        // MediaRecorder adds codecs to the type, and the API accepts the bare MIME type.
+        const type = video.type.split(';')[0]
+        form.set('video', new Blob([video], { type }), type === 'video/mp4' ? 'take.mp4' : 'take.webm')
+        const sent = await persist(attempt => within(uploadLimits[attempt - 1], signal,
+          limited => client.request<ApiPerformance>(path, { method: 'PUT', form, signal: limited })), signal)
+        uploaded.add(path)
+        return sent
+      }
+      // Another attempt only needs the score when the video already arrived.
+      let performance = (uploaded.has(path) ? await find() : undefined) ?? await upload()
       let earlier = performance.status === 'failed'
       for (;;) {
         const result = rating(performance)
@@ -108,9 +135,7 @@ export function serverServices(client: ApiClient, { sharing = false } = {}): Ser
         }
         earlier = false
         await pause(pollMs, signal)
-        const game = await loadGame(take.gameId, signal)
-        performance = game.players.find(player => player.id === take.actorId)?.performances
-          .find(item => item.roundNo === take.round + 1) ?? performance
+        performance = await find() ?? performance
       }
     },
     async missing(take) {

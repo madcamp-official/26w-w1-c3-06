@@ -126,3 +126,24 @@ it('maps server games and leaderboards to the shapes that the screens use', asyn
   expect(video && 'url' in video ? await video.url() : null).toBe('/api/media/signed')
   await expect(records.get('none')).resolves.toBeUndefined()
 })
+
+it('drops a stalled upload, sends it again, and does not repeat one that arrived', async () => {
+  let uploads = 0
+  const { scoring } = connect((path, method, options) => {
+    if (path === '/games' || path.endsWith('/rescore')) return {}
+    if (method !== 'PUT') return game([performance(uploads === 2 ? { status: 'failed' } : {})])
+    if (++uploads > 1) return performance()
+    return new Promise((_, reject) => { options?.signal?.addEventListener('abort', () => reject(options.signal?.reason)) })
+  })
+  await scoring.begin?.(start)
+  const send = () => scoring.score({ ...take, video: new Blob(['x'], { type: 'video/webm' }) }, new AbortController().signal)
+  const first = expect(send()).rejects.toThrow('could not score')
+  await vi.advanceTimersByTimeAsync(14_000)
+  expect(uploads).toBe(1)
+  await vi.advanceTimersByTimeAsync(4000)
+  await first
+  const second = expect(send()).rejects.toThrow('could not score')
+  await vi.advanceTimersByTimeAsync(3000)
+  await second
+  expect(uploads).toBe(2)
+})
