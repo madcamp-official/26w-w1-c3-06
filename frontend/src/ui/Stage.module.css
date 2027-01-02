@@ -34,6 +34,16 @@
   background: radial-gradient(circle 499px at 217px 64px, #ffffff1f 99.8%, transparent 100%);
 }
 @keyframes dots { to { background-position: 44px 44px; } }
+.animatedDots { --dot-tile: 44px; }
+.animatedDots::before { background-image: url('/design/stage/home-glow.svg'); }
+.animatedDots::after {
+  inset: calc(-1 * var(--dot-tile)) 0 0 calc(-1 * var(--dot-tile));
+  background: radial-gradient(circle, #ffffff1c 2px, transparent 2.6px) 0 0 / var(--dot-tile) var(--dot-tile);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animatedDots::after { animation: driftDots 2.5s linear infinite; }
+}
+@keyframes driftDots { to { transform: translate3d(var(--dot-tile), var(--dot-tile), 0); } }
 .number {
   object-fit: contain;
   max-width: 100%;

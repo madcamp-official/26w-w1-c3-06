@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Actor } from '../game/machine'
 import { Button, Modal } from '../ui/Controls'
@@ -7,49 +7,30 @@ import styles from './Home.module.css'
 
 export const SHOW_LEADERBOARD = true
 
-// x, y, box size, image size, tilt (degrees), release delay (ms)
-const faces = [
-  [-65.49, 619.51, 250.987, 222.222, -8, 0],
-  [133.58, 643.58, 236.84, 204.444, 10, 110],
-  [325.92, 717.92, 144.163, 124.444, -10, 185],
-  [438.15, 702.15, 175.691, 155.556, 8, 85],
-  [586.05, 745.05, 109.905, 100, -6, 240],
-  [668.01, 701.01, 177.975, 155.556, -9, 155],
-  [811.92, 717.92, 144.163, 124.444, 10, 65],
-  [916.56, 648.56, 222.883, 200, -7, 145],
-  [1091.42, 623.42, 249.165, 217.778, 9, 30],
-  [86.29, 543.29, 163.413, 137.778, 12, 405],
-  [-51.59, 483.41, 183.18, 151.111, -14, 350],
-  [44.53, 417.53, 120.941, 97.778, 16, 645],
-  [319.21, 660.21, 91.59, 75.556, 14, 520],
-  [1027.47, 529.47, 175.056, 151.111, -10, 455],
-  [1159.29, 503.29, 163.413, 137.778, 12, 380],
-  [1121.43, 443.43, 113.14, 93.333, -14, 670],
-  [870.56, 652.56, 94.885, 80, 12, 485],
-  [277.2, 515.2, 89.605, 71.111, -18, 760],
-  [920.4, 508.4, 95.206, 75.556, 18, 710],
-] as const
-
-function faceStyle([x, y, box, , angle, delay]: typeof faces[number]): CSSProperties {
-  const top = y / 832
-  return {
-    left: `${x / 1280 * 100}%`,
-    top: `${top * 100}%`,
-    width: `${box / 1280 * 100}%`,
-    '--delay': `${delay}ms`,
-    '--duration': `${Math.round(1200 * Math.sqrt((y + box) / 832))}ms`,
-    '--top': top,
-    '--drift': `${-angle * 1.6}%`,
-    '--spin': `${angle * 3}deg`,
-  } as CSSProperties
-}
-
 export function Home({ consent, initialActors, giveConsent, begin }: {
   consent: boolean
   initialActors?: readonly Actor[]
   giveConsent: () => void
   begin: (actors: readonly Actor[]) => void
 }) {
+  const faces = useRef<HTMLDivElement>(null)
+  const actions = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const layer = faces.current
+    const buttons = actions.current
+    if (!layer || !buttons) return
+
+    let disposed = false
+    let stop: (() => void) | undefined
+    void import('./homeEmotionPhysics').then(({ startHomeEmotionPhysics }) => {
+      if (!disposed) stop = startHomeEmotionPhysics(layer, buttons, styles.face)
+    })
+    return () => {
+      disposed = true
+      stop?.()
+    }
+  }, [])
+
   const navigate = useNavigate()
   const { search, state } = useLocation()
   const modal = state?.showSetup ? (consent ? 'setup' : 'consent') : null
@@ -88,21 +69,12 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
   }
 
   return (
-    <Stage title={modal === 'consent' ? '이용 동의' : modal === 'setup' ? '게임 설정' : ''} screen={modal ? modal === 'consent' && checked ? 'consent-checked' : modal : 'home'}>
+    <Stage animatedDots title={modal === 'consent' ? '이용 동의' : modal === 'setup' ? '게임 설정' : ''} screen={modal ? modal === 'consent' && checked ? 'consent-checked' : modal : 'home'}>
       <div className={styles.home}>
         <img className={styles.lights} src={stageAsset('lights')} alt="" />
-        <div className={styles.faces} aria-hidden="true">
-          {faces.map((face, index) => {
-            const [, , box, size, angle] = face
-            return (
-              <span key={index} className={styles.face} style={faceStyle(face)}>
-                <img src={stageAsset(`face-${index + 1}`)} style={{ width: `${size / box * 100}%`, transform: `rotate(${angle}deg)` }} alt="" />
-              </span>
-            )
-          })}
-        </div>
+        <div ref={faces} className={styles.faces} aria-hidden="true" />
         <h1 className={styles.title}><img src={stageAsset('title')} alt="누가 배우가 될 상인가" /></h1>
-        <div className={`${styles.actions} ${!SHOW_LEADERBOARD || modal ? styles.lower : ''}`}>
+        <div ref={actions} className={`${styles.actions} ${!SHOW_LEADERBOARD || modal ? styles.lower : ''}`}>
           <Button size="large" onClick={start}>게임 시작</Button>
           {SHOW_LEADERBOARD && !modal && <Button tone="raised" size="compact" onClick={() => navigate({ pathname: '/leaderboard', search })}>리더보드</Button>}
         </div>

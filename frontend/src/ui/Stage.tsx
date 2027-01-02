@@ -21,11 +21,12 @@ export const stageAsset = (name: string) => `/design/stage/${name}.svg`
 
 const gameTitle = '누가 배우가 될 상인가'
 
-export function Stage({ children, color, screen, title }: {
+export function Stage({ children, color, screen, title, animatedDots }: {
   children: ReactNode
   color?: string
   screen: string
   title: string
+  animatedDots?: boolean
 }) {
   const main = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
@@ -38,8 +39,9 @@ export function Stage({ children, color, screen, title }: {
   }, [])
 
   const palette = color ? { '--scene-color': color, '--scene-ink': stageInk(color) } as CSSProperties : undefined
+  const viewportClass = [styles.viewport, color && styles.color, animatedDots && styles.animatedDots].filter(Boolean).join(' ')
   return (
-    <div className={color ? `${styles.viewport} ${styles.color}` : styles.viewport} style={palette}>
+    <div className={viewportClass} style={palette}>
       <main ref={main} tabIndex={-1} aria-label={title || gameTitle} className={styles.stage} data-screen={screen}>
         {children}
       </main>
