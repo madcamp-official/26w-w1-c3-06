@@ -20,3 +20,11 @@
 
 	Follow on Twitter for updates:
 	http://twitter.com/KenneyNL
+
+			------------------------------
+
+	Additional transition sounds (CC0):
+	- slate_swish.wav: edited from Kenney Casino Audio (cards-pack-take-out-1)
+	- slate_clap.wav: mixed from Kenney RPG Audio (chop) and Kenney Impact Sounds (impactWood_light_004, impactPlank_medium_004)
+	All sources by Kenney (www.kenney.nl), License: Creative Commons Zero (CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
