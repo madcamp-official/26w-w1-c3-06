@@ -42,7 +42,7 @@ export function Camera({ stream, status, blockedDevices, retry, ready }: {
   }, [status, transition])
   return (
     <Stage title="카메라 및 마이크 확인" screen={blocked ? 'camera-blocked' : 'camera'}>
-      <h1 className={styles.title}>{blocked ? `${names}를 켜야 시작할 수 있습니다` : '모두 화면에 들어오나요?'}</h1>
+      <h1 className={styles.title}>{blocked ? `${names}를 켜야 시작할 수 있습니다` : '얼굴이 가운데에 들어오나요?'}</h1>
       <div className={styles.layout}>
         <div className={styles.preview}>
           {blocked ? (
@@ -62,7 +62,7 @@ export function Camera({ stream, status, blockedDevices, retry, ready }: {
               {Array.from({ length: 12 }, (_, index) => <i key={index} data-lit={index < level} />)}
             </div>
           </div>
-          <p className={styles.instructions}>{blocked ? '허용한 뒤에 다시 확인해 주세요.' : <>게임이 끝날 때까지 이 자리에서<br />번갈아 연기합니다.</>}</p>
+          <p className={styles.instructions}>{blocked ? '허용한 뒤에 다시 확인해 주세요.' : <>이 화면에 보이는 만큼만 녹화합니다.<br />한 명씩 이 자리에서 연기합니다.</>}</p>
           {blocked ? <Button tone="violet" onClick={retry}>다시 확인</Button> : <Button tone="violet" data-sound="go" disabled={!connected} onClick={ready}>준비 완료</Button>}
         </aside>
       </div>

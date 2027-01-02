@@ -1,23 +1,45 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { cropCamera } from './crop'
 import { type BlockedDevices, findBlockedDevices } from './devices'
 
 interface Camera {
   stream: MediaStream
+  /** The tracks of the real devices. They end when a device is lost. */
+  devices: MediaStreamTrack[]
   release(): void
 }
 
 const fakeCameraMode = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('fakeCamera') : null
 
-async function requestCamera(): Promise<Camera> {
+async function openDevices(): Promise<Omit<Camera, 'devices'>> {
   if (import.meta.env.DEV) {
     if (fakeCameraMode === 'blocked') throw new Error('Synthetic camera unavailable')
     if (fakeCameraMode === '1') return (await import('./fakeCamera')).createFakeCamera()
   }
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { width: { ideal: 960 }, height: { ideal: 640 } },
+    video: { width: { ideal: 1920 }, height: { ideal: 1080 } },
     audio: true,
   })
   return { stream, release: () => stream.getTracks().forEach(track => track.stop()) }
+}
+
+async function requestCamera(): Promise<Camera> {
+  const source = await openDevices()
+  const devices = source.stream.getTracks()
+  try {
+    const cropped = await cropCamera(source.stream)
+    return {
+      stream: cropped.stream,
+      devices,
+      release() {
+        cropped.release()
+        source.release()
+      },
+    }
+  } catch {
+    // The full picture is better than no game.
+    return { ...source, devices }
+  }
 }
 
 export type CameraStatus = 'idle' | 'loading' | 'ready' | 'blocked'
@@ -65,8 +87,8 @@ export function useCamera() {
           setStatus('loading')
           void diagnose(true)
         }
-        for (const track of camera.stream.getTracks()) track.addEventListener('ended', disconnected, { once: true })
-        if (camera.stream.getTracks().some(track => track.readyState === 'ended')) {
+        for (const track of camera.devices) track.addEventListener('ended', disconnected, { once: true })
+        if (camera.devices.some(track => track.readyState === 'ended')) {
           disconnected()
           return
         }

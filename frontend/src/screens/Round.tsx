@@ -139,7 +139,7 @@ export function RoundScreen({ game, stream, status, blockedDevices, seconds, rem
           <p>{seconds}초 뒤에 {round === 3 ? '배우별 결과를 공개합니다' : '다음 라운드를 시작합니다'}</p>
         </div>
       ) : <h2 className={styles.scoringTitle}>마지막 연기를 채점하고 있습니다</h2>}
-      <div className={`${styles.reviews} ${reviewing ? '' : styles.scoring}`} style={{ '--actors': actors.length } as CSSProperties}>
+      <div className={`${styles.reviews} ${reviewing ? '' : styles.scoring}`} data-actors={actors.length} style={{ '--actors': actors.length } as CSSProperties}>
         {actors.map((player) => {
           const scene = scenes.find(candidate => candidate.actorId === player.id)
           const place = ranks.find(entry => entry.item === scene)?.place

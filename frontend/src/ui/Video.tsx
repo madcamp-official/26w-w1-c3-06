@@ -12,7 +12,7 @@ export function CameraVideo({ stream }: { stream: MediaStream | null }) {
     if (stream) void element.play().catch(() => undefined)
     return () => { element.srcObject = null }
   }, [stream])
-  return <video ref={video} className={styles.mirrored} autoPlay muted playsInline aria-label="카메라 미리보기" />
+  return <video ref={video} className={`${styles.mirrored} ${styles.live}`} autoPlay muted playsInline aria-label="카메라 미리보기" />
 }
 
 export function SceneVideo({ label, scene, play = false, controls = false, muted = true, mirror = !controls }: {

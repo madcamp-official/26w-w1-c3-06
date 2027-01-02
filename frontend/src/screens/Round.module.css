@@ -24,7 +24,8 @@
 .take { position: absolute; top: 136px; left: 56px; width: 892px; height: 640px; padding: 12px; background: var(--raised); border-radius: 20px; }
 .camera { position: relative; height: 548px; overflow: hidden; border-radius: 12px; }
 .nextCamera { height: 616px; }
-.nextCamera video { object-position: center; }
+/* The picture is mirrored, so this moves it to the right, away from the name. */
+.nextCamera video { object-position: left; }
 .rec, .nameTag { position: absolute; left: 20px; border-radius: 12px; font-weight: 900; }
 .rec { top: 20px; display: flex; gap: 10px; align-items: center; padding: 9px 14px; background: var(--night); color: white; font-size: 20px; }
 .rec i { width: 12px; height: 12px; background: #ff4961; border-radius: 50%; }
@@ -47,6 +48,8 @@
 .reviewCard { height: calc(560px - (var(--place, 1) - 1) * 40px); padding: 10px 10px 20px; border-radius: 20px 20px 0 0; background: var(--raised); animation: rise 550ms cubic-bezier(.2,.75,.22,1) both; }
 .reviewCard[data-light='true'] { background: white; color: var(--night); }
 .reviewVideo { height: 280px; border-radius: 12px; overflow: hidden; }
+/* Two wide cards would cut off the top and bottom of the square video. */
+.reviews[data-actors='2'] video { object-fit: contain; }
 .reviewMeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 13px 0; font-size: 22px; font-weight: 850; }
 .reviewMeta span { white-space: nowrap; }
 .score { font-family: var(--display-font); font-size: 54px; line-height: 1.1; font-weight: 950; padding: 0 12px; }
