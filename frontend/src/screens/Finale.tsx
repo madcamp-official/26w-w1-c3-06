@@ -19,7 +19,7 @@ export function Winner({ record, next }: { record: GameRecord; next: () => void 
         <ol>
           {others.map(({ item, place }) => <li key={item.actor.id}><b>{place}위&nbsp; {item.actor.name}</b><span>{item.total}점</span></li>)}
         </ol>
-        <Button className={styles.more} onClick={next}>최고의 연기 보기</Button>
+        <Button className={styles.more} data-sound="none" onClick={next}>최고의 연기 보기</Button>
       </section>
     </Stage>
   )
@@ -40,10 +40,10 @@ export function Best({ record, again, share, home }: { record: GameRecord; again
         <strong className={styles.bestScore}>{sceneScore(item)}점</strong>
         <p>{item.round + 1}라운드 {item.emotion.name}</p>
         <div className={styles.bestActions}>
-          <Button onClick={again}>한 번 더 하기</Button>
+          <Button data-sound="go" onClick={again}>한 번 더 하기</Button>
           <div>
             <Button size="compact" tone="raised" onClick={share}>공유하기</Button>
-            <Button size="compact" tone="raised" onClick={home}>처음으로</Button>
+            <Button size="compact" tone="raised" data-sound="back" onClick={home}>처음으로</Button>
           </div>
         </div>
       </section>
