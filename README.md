@@ -38,7 +38,7 @@
 1. 참가자 모두 녹화·AI 분석·저장·공개에 동의하고, 배우 2~4명의 이름을 입력한다.
 2. 슬롯머신을 돌려 대사 1개와 감정 4개를 뽑는다. 5초 동안 준비하면 게임이 자동으로 시작된다.
 3. 감정 하나가 한 라운드이며, 모두 4라운드를 진행한다.
-4. 라운드마다 한 명씩 5초간 연기한다. 다음 배우와 자리를 바꾸는 시간은 2초다.
+4. 라운드마다 한 명씩 5초간 연기한다. 연기하기 전에 자리를 바꾸고 준비하는 시간은 첫 배우를 포함해 5초다.
 5. 라운드가 바뀌면 연기 순서가 한 명씩 밀린다.
 6. 라운드가 끝날 때마다 모든 배우의 영상, 점수, 등수를 함께 공개한다.
 
@@ -74,7 +74,7 @@
 | 대사·감정 뽑기 | 슬롯머신으로 대사 54개, 감정 46개 중 대사 1개와 서로 다른 감정 4개를 뽑는다 | 필수 |
 | 반복 방지 | 한 번 나온 대사와 감정은 목록을 모두 쓸 때까지 다시 나오지 않는다 | 필수 |
 | 연기 순서 | 라운드 시작 전에 감정과 순서를 3초간 보여주고, 라운드마다 순서를 한 명씩 민다 | 필수 |
-| 자동 녹화 | 버튼 없이 한 명당 5초씩 영상과 음성을 녹화하고, 2초 뒤 다음 배우로 넘어간다 | 필수 |
+| 자동 녹화 | 버튼 없이 한 명당 5초씩 영상과 음성을 녹화하고, 첫 배우를 포함해 연기 전에 5초간 준비 화면을 보여준다 | 필수 |
 | AI 채점 | 다른 배우가 연기하는 동안 표정 50, 목소리 30, 종합 연기력 20으로 채점하고 한줄평을 쓴다 | 필수 |
 | 라운드 리뷰 | 모든 배우의 영상을 동시에 재생하며 점수와 등수를 5초간 보여준다 | 필수 |
 | 배우별 연기 결과 | 배우마다 감정 4개의 점수, AI 한줄평, 종합 점수를 보여준다 | 필수 |
@@ -111,7 +111,7 @@
 | 게임 설정 | 인원수, 배우 이름 칸 | 인원수를 정하고 이름을 입력한다 | 메인 위의 창<br>Figma: [02](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-70), [E1](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-476) |
 | 카메라 확인 | 카메라 미리보기, 마이크 입력 크기 | 모두 화면에 들어오고 소리가 잡히는지 확인한다 | `/setup/camera`<br>Figma: [03](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-157), [E2](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-559) |
 | 대사·감정 뽑기 | 슬롯머신, 5초 카운트다운 | 돌리기를 누르고 결과를 보며 준비한다 | `/play/draw`<br>Figma: [04](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-231), [07](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=17-421) |
-| 라운드 진행 | 대사, 감정, 카메라, 연기 순서, 남은 시간 | 5초간 연기하고 2초 안에 자리를 바꾼다 | `/play/round`, 버튼 없음<br>Figma: [08](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-377), [11](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-552), [13](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-746), [18](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1006), [E3](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1264) |
+| 라운드 진행 | 대사, 감정, 카메라, 연기 순서, 남은 시간 | 5초 안에 자리를 잡고 5초간 연기한다 | `/play/round`, 버튼 없음<br>Figma: [08](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-377), [11](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-552), [13](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-746), [18](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1006), [E3](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1264) |
 | 라운드 리뷰 | 모든 배우의 영상, 점수, 등수 | 영상을 함께 보며 점수를 확인한다 | `/play/review`, 5초 뒤 자동 이동<br>Figma: [12](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-646), [E4](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1338) |
 | 배우별 연기 결과 | 배우별 카드, 감정별 점수, AI 한줄평, 종합 점수 | 배우마다 점수와 이유를 확인한다 | `/result`<br>Figma: [19](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1094) |
 | 종합 1위 | 우승자 영상, 종합 점수, 나머지 순위 | 우승자와 전체 순위를 확인한다 | `/result/winner`<br>Figma: [20](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1176), [E5](https://www.figma.com/design/kwM4hkMyHinpneVDaKbkJH/Untitled?node-id=18-1419) |

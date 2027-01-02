@@ -104,7 +104,7 @@ function Play({ session, again, home, stream, status, blocked, connect, stop }: 
     : destination === resultPath ? 'result'
     : 'share'
 
-  usePhaseAudio(phase, game.round, resultScreen)
+  usePhaseAudio(phase, game.round, game.turn, resultScreen)
 
   useEffect(() => {
     if (pathname !== destination) navigate({ pathname: destination, search }, { replace: true })

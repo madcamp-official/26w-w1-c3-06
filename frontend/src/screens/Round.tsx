@@ -113,7 +113,7 @@ export function RoundScreen({ game, stream, status, blockedDevices, seconds, rem
               <><div className={styles.rec}><i />녹화 중</div><strong className={styles.nameTag}>{actor.name}</strong></>
             ) : (
               <div className={styles.nextActor}>
-                <p>다음 배우</p><strong>{actor.name}</strong><span>카메라 앞에 서 주세요</span>
+                <p>{turn === 0 ? '첫 번째 배우' : '다음 배우'}</p><strong>{actor.name}</strong><span>카메라 앞에 서 주세요</span>
               </div>
             )}
           </div>

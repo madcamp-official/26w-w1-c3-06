@@ -8,7 +8,7 @@ export const duration = {
   start: 2000,
   intro: 3000,
   record: 5000,
-  next: 2000,
+  next: 5000,
   review: 5000,
 } as const
 
@@ -148,7 +148,8 @@ export function gameReducer(game: Game, event: GameEvent): Game {
         case 'spin': return { ...game, phase: { kind: 'drawn', since } }
         case 'drawn': return { ...game, phase: { kind: 'start', since } }
         case 'start': return { ...game, phase: { kind: 'intro', since } }
-        case 'intro':
+        // The first actor also gets time to step in front of the camera.
+        case 'intro': return { ...game, phase: { kind: 'next', since } }
         case 'next': return { ...game, phase: { kind: 'record', since } }
         case 'review':
           return game.round === 3

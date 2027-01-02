@@ -90,6 +90,7 @@ export function useGlobalAudio(player: AudioPlayer = audio) {
 export function usePhaseAudio(
   phase: Game['phase'],
   round: number,
+  turn: number,
   resultScreen: ResultScreen,
   player: AudioPlayer = audio,
 ) {
@@ -106,9 +107,9 @@ export function usePhaseAudio(
         playedResultScreens.current.add(resultScreen)
       })
     }
-    const stage: AudioStage = kind === 'intro' ? { kind: 'intro', round } : { kind }
+    const stage: AudioStage = kind === 'intro' ? { kind, round } : kind === 'next' ? { kind, turn } : { kind }
     const cues = phaseCues(stage)
     if (!cues.length) return
     return scheduleCues(cues, player)
-  }, [kind, player, resultScreen, round, since])
+  }, [kind, player, resultScreen, round, since, turn])
 }

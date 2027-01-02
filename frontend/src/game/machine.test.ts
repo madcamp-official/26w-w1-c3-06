@@ -39,6 +39,9 @@ describe('game flow', () => {
       game = advance(game)
       const order = orderForRound(game.actors, round)
       expect(order.map(actor => actor.id)).toEqual(Array.from({ length: count }, (_, turn) => String((round + turn) % count)))
+      expect(game.phase.kind).toBe('next')
+      expect(game.turn).toBe(0)
+      game = advance(game)
       for (let turn = 0; turn < count; turn++) {
         expect(game.phase.kind).toBe('record')
         const actor = currentActor(game)
@@ -62,7 +65,7 @@ describe('game flow', () => {
   })
 
   it('waits for late ratings only after recording and advances after a skipped take or failed scoring', () => {
-    let game = advance(opened(3))
+    let game = advance(advance(opened(3)))
     game = advance(recorded(game))
     const previous = game
     game = rated(game, '0', 88)
@@ -78,7 +81,7 @@ describe('game flow', () => {
   })
 
   it('repeats the same take after a lost recording and keeps exactly one scene for it', () => {
-    let game = advance(recorded(advance(opened(2))))
+    let game = advance(recorded(advance(advance(opened(2)))))
     const actor = currentActor(game)
     const before = game.scenes
     for (const lost of [recorded(game, null), gameReducer(game, { type: 'interrupted' })]) {
