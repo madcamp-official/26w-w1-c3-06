@@ -75,7 +75,7 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
         <div ref={faces} className={styles.faces} aria-hidden="true" />
         <h1 className={styles.title}><img src={stageAsset('title')} alt="누가 배우가 될 상인가" /></h1>
         <div ref={actions} className={`${styles.actions} ${!SHOW_LEADERBOARD || modal ? styles.lower : ''}`}>
-          <Button size="large" onClick={start}>게임 시작</Button>
+          <Button size="large" data-sound="open" onClick={start}>게임 시작</Button>
           {SHOW_LEADERBOARD && !modal && <Button tone="raised" size="compact" onClick={() => navigate({ pathname: '/leaderboard', search })}>리더보드</Button>}
         </div>
       </div>
@@ -88,11 +88,11 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
           <dt>공유</dt><dd>사진이나 링크를 공유하면 받은 사람이 볼 수 있습니다.<br />게임 기록 링크에는 모든 연기 영상이 포함됩니다.</dd>
         </dl>
         <label className={styles.agreement}>
-          <input type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} />
+          <input type="checkbox" data-sound="check" checked={checked} onChange={event => setChecked(event.target.checked)} />
           참가자 모두 위 내용에 동의합니다
         </label>
         <div className={styles.dialogActions}>
-          <Button tone="light" onClick={closeSetup}>취소</Button>
+          <Button tone="light" data-sound="back" onClick={closeSetup}>취소</Button>
           <Button tone="violet" disabled={!checked} onClick={giveConsent}>다음</Button>
         </div>
       </Modal>
@@ -101,9 +101,9 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
           <div className={styles.count}>
             <strong>인원수</strong>
             <div>
-              <Button tone="light" size="compact" aria-label="인원 줄이기" disabled={count === 2} onClick={() => setCount(count - 1)}>−</Button>
+              <Button tone="light" size="compact" aria-label="인원 줄이기" data-sound="step" data-sound-rate="0.9" disabled={count === 2} onClick={() => setCount(count - 1)}>−</Button>
               <strong aria-live="polite">{count}명</strong>
-              <Button tone="light" size="compact" aria-label="인원 늘리기" disabled={count === 4} onClick={() => setCount(count + 1)}>+</Button>
+              <Button tone="light" size="compact" aria-label="인원 늘리기" data-sound="step" data-sound-rate="1.15" disabled={count === 4} onClick={() => setCount(count + 1)}>+</Button>
             </div>
           </div>
           <div className={styles.names}>
@@ -122,8 +122,8 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
             ))}
           </div>
           <div className={styles.dialogActions}>
-            <Button tone="light" onClick={closeSetup}>취소</Button>
-            <Button tone="violet" type="submit" disabled={!valid}>시작</Button>
+            <Button tone="light" data-sound="back" onClick={closeSetup}>취소</Button>
+            <Button tone="violet" type="submit" data-sound="go" disabled={!valid}>시작</Button>
           </div>
         </form>
       </Modal>
