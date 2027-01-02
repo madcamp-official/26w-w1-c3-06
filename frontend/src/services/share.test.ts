@@ -18,9 +18,25 @@ it('publishes addresses and opens shared games without a device', async () => {
   expect(serverServices(client).share).toBeUndefined()
   const share = serverServices(client, { sharing: true }).share!
   await expect(share.publishGame('g')).resolves.toBe('https://example.com/game/7k2m9')
-  await expect(share.publishPhoto('g', new Blob(['x']))).resolves.toBe('https://example.com/photo/photo')
+  await expect(share.publishPhoto('g', new Blob(['x'], { type: 'image/jpeg' }))).resolves.toBe('https://example.com/photo/photo')
   const video = (await share.openGame('7k2m9'))?.scenes[0].video
   expect(video && 'url' in video ? await video.url() : null).toBe('/media/p')
   await expect(share.openGame('gone')).resolves.toBeNull()
   vi.unstubAllGlobals()
+})
+
+it.each([['image/gif', 'gif'], ['image/jpeg', 'jpg']])('uploads %s with the matching filename and type', async (type, extension) => {
+  const request = vi.fn(async (_path: string, options: { form: FormData }) => {
+    expect(options.form.get('photo')).toMatchObject({ name: `photo.${extension}`, type })
+    return { token: 'photo' }
+  })
+  const client = { base: '/api', request: request as unknown as ApiClient['request'] }
+  const share = serverServices(client, { sharing: true }).share!
+  vi.stubGlobal('window', { location: { origin: 'https://example.com' } })
+  try {
+    await expect(share.publishPhoto('g', new Blob(['x'], { type }))).resolves.toBe('https://example.com/photo/photo')
+    expect(request).toHaveBeenCalledOnce()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
