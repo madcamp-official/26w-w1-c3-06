@@ -210,18 +210,18 @@ export function registerShareRoutes(app: FastifyInstance, ctx: RouteContext): vo
         const { fieldname } = part
         if (fieldname !== 'photo' && fieldname !== 'video') {
           part.file.resume()
-          throw new AppError(400, 'VALIDATION_ERROR', 'Unexpected file field: ' + fieldname)
+          throw new AppError(400, 'VALIDATION_ERROR', `Unexpected file field: ${fieldname}`)
         }
         if (fieldname === 'photo' ? stagedPhoto : stagedVideo) {
           part.file.resume()
-          throw new AppError(400, 'VALIDATION_ERROR', 'Duplicate ' + fieldname + ' file part')
+          throw new AppError(400, 'VALIDATION_ERROR', `Duplicate ${fieldname} file part`)
         }
 
         const limit = fieldname === 'photo' ? MAX_PHOTO_BYTES : MAX_VIDEO_BYTES
         const staged = await ctx.storage.stageStream(part.file, limit)
         tempPaths.push(staged.tempPath)
         if (part.file.truncated) {
-          throw new AppError(413, 'PAYLOAD_TOO_LARGE', 'Uploaded file exceeds maximum allowed size of ' + limit + ' bytes')
+          throw new AppError(413, 'PAYLOAD_TOO_LARGE', `Uploaded file exceeds maximum allowed size of ${limit} bytes`)
         }
 
         if (fieldname === 'photo') {
@@ -262,14 +262,14 @@ export function registerShareRoutes(app: FastifyInstance, ctx: RouteContext): vo
             [params.gameId],
           )
           if ((countRes.rows[0]?.count ?? 0) >= MAX_SHARED_PHOTOS_PER_GAME) {
-            throw new AppError(409, 'CONFLICT', 'Maximum of ' + MAX_SHARED_PHOTOS_PER_GAME + ' shared photos per game reached')
+            throw new AppError(409, 'CONFLICT', `Maximum of ${MAX_SHARED_PHOTOS_PER_GAME} shared photos per game reached`)
           }
 
           const photoId = randomUUID()
           const photoRelPath = ctx.storage.photoRelativePath(params.gameId, photoId, extensionForMime(stagedPhoto.mime))
           const inserted = await client.query<SharedPhotoRow>(
-            'INSERT INTO shared_photos (id, game_id, token, content_sha256, photo_path, photo_mime, byte_size) ' +
-            'VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, token, video_path',
+            `INSERT INTO shared_photos (id, game_id, token, content_sha256, photo_path, photo_mime, byte_size)
+             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, token, video_path`,
             [photoId, params.gameId, generateShareToken(), stagedPhoto.sha256, photoRelPath, stagedPhoto.mime, stagedPhoto.size],
           )
           photo = inserted.rows[0]
@@ -321,6 +321,7 @@ export function registerShareRoutes(app: FastifyInstance, ctx: RouteContext): vo
       cacheControl: 'no-store',
     })
   })
+
   app.get('/api/shared/photos/:token/video', async (request, reply) => {
     reply.header('Cache-Control', 'no-store')
     const token = parseShareTokenParam(request.params, 'Shared video not found')
@@ -337,5 +338,4 @@ export function registerShareRoutes(app: FastifyInstance, ctx: RouteContext): vo
       cacheControl: 'no-store',
     })
   })
-
 }
