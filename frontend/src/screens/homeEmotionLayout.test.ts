@@ -51,5 +51,12 @@ it('uses fewer faces in smaller windows and caps the total visible area', () => 
     expect(Math.max(...diameters)).toBeLessThanOrEqual(clearance * 0.62 + 1e-8)
     return faces.length
   })
-  expect(counts).toEqual([34, 34, 25, 10])
+  expect(counts).toEqual([34, 34, 25, 20])
+})
+
+it('draws 20 to 24 faces on phones', () => {
+  for (const [width, height] of [[390, 844], [360, 640], [844, 390]]) {
+    expect(drawHomeFaces(width, height, () => 0)).toHaveLength(24)
+    expect(drawHomeFaces(width, height, () => 0.999)).toHaveLength(20)
+  }
 })
