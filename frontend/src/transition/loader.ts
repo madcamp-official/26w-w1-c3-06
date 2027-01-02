@@ -1,33 +1,51 @@
 import type { LottiePlayer } from 'lottie-web/build/player/lottie_light'
+import type { TransitionKind } from './schedule'
 
-export interface SlateAssets {
+export interface TransitionAssets {
   readonly lottie: LottiePlayer
   readonly animationData: Record<string, unknown>
 }
 
-let loaded: SlateAssets | null = null
-let pending: Promise<SlateAssets | null> | null = null
+let lottiePromise: Promise<LottiePlayer | null> | null = null
+const loaded: Partial<Record<TransitionKind, TransitionAssets>> = {}
+const pending: Partial<Record<TransitionKind, Promise<TransitionAssets | null>>> = {}
 
-export function preloadSlateAssets(): Promise<SlateAssets | null> {
-  if (loaded) return Promise.resolve(loaded)
-  if (pending) return pending
-  pending = Promise.all([
-    import('lottie-web/build/player/lottie_light'),
-    import('./slate-transition.json'),
-  ])
-    .then(([lottieModule, dataModule]) => {
-      const lottie = lottieModule.default
-      const animationData = dataModule.default as Record<string, unknown>
-      if (!lottie || !animationData) return null
-      loaded = { lottie, animationData }
-      return loaded
-    })
+function loadLottie(): Promise<LottiePlayer | null> {
+  if (lottiePromise) return lottiePromise
+  lottiePromise = import('lottie-web/build/player/lottie_light')
+    .then(module => module.default ?? null)
     .catch(() => null)
-  return pending
+  return lottiePromise
 }
 
-export function getLoadedSlateAssets(): SlateAssets | null {
-  return loaded
+function loadAnimationData(kind: TransitionKind): Promise<Record<string, unknown> | null> {
+  const modulePromise = kind === 'slate'
+    ? import('./slate-transition.json')
+    : import('./curtain-transition.json')
+  return modulePromise
+    .then(module => (module.default as Record<string, unknown>) ?? null)
+    .catch(() => null)
+}
+
+export function preloadTransitionAssets(kind: TransitionKind): Promise<TransitionAssets | null> {
+  const cached = loaded[kind]
+  if (cached) return Promise.resolve(cached)
+  const inflight = pending[kind]
+  if (inflight) return inflight
+  const task = Promise.all([loadLottie(), loadAnimationData(kind)])
+    .then(([lottie, animationData]) => {
+      if (!lottie || !animationData) return null
+      const assets: TransitionAssets = { lottie, animationData }
+      loaded[kind] = assets
+      return assets
+    })
+    .catch(() => null)
+  pending[kind] = task
+  return task
+}
+
+export function getLoadedTransitionAssets(kind: TransitionKind): TransitionAssets | null {
+  return loaded[kind] ?? null
 }
 
 export function prefersReducedMotion(): boolean {

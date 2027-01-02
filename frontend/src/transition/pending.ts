@@ -1,8 +1,9 @@
-import type { SlateTransitionController, TransitionHandle } from './SlateTransition'
+import type { TransitionKind } from './schedule'
+import type { ScreenTransitionController, TransitionHandle } from './ScreenTransition'
 
 export interface PendingTransition {
   isPending(): boolean
-  start(controller: Pick<SlateTransitionController, 'start'>, onSwap: () => void): boolean
+  start(controller: Pick<ScreenTransitionController, 'start'>, kind: TransitionKind, onSwap: () => void): boolean
   cancel(notify?: boolean): void
 }
 
@@ -21,12 +22,12 @@ export function createPendingTransition(
 
   return {
     isPending: () => pending,
-    start(controller, onSwap) {
+    start(controller, kind, onSwap) {
       if (pending) return false
       pending = true
       onPendingChange?.(true)
       let swapped = false
-      const nextHandle = controller.start({
+      const nextHandle = controller.start(kind, {
         onSwap: () => {
           swapped = true
           handle = null

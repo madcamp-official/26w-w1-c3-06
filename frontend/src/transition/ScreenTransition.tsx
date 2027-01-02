@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import type { AnimationItem } from 'lottie-web/build/player/lottie_light'
-import { slateTransitionCues } from '../audio/cues'
+import type { SoundCue } from '../audio/cues'
 import { audio } from '../audio/player'
-import { getLoadedSlateAssets, prefersReducedMotion } from './loader'
-import { cameraSoundDelay, SLATE_DURATION_MS, SLATE_SWAP_MS, slateFrameAt } from './schedule'
-import styles from './SlateTransition.module.css'
+import { getLoadedTransitionAssets, prefersReducedMotion } from './loader'
+import { cameraSoundDelay, transitionFrameAt, TRANSITIONS, type TransitionKind } from './schedule'
+import styles from './ScreenTransition.module.css'
 
 export interface TransitionRunOptions {
   startedAt?: number
@@ -16,14 +16,15 @@ export interface TransitionHandle {
   cancel(): void
 }
 
-export interface SlateTransitionController {
-  start(options?: TransitionRunOptions): TransitionHandle
-  scheduleAt(startAt: number): () => void
+export interface ScreenTransitionController {
+  start(kind: TransitionKind, options?: TransitionRunOptions): TransitionHandle
+  scheduleAt(kind: TransitionKind, startAt: number): () => void
   cancel(): void
   getCameraSoundDelay(): number
 }
 
 interface ActiveTransition {
+  readonly kind: TransitionKind
   readonly startedAt: number
   rafId: number | null
   swapTimer: number | null
@@ -37,8 +38,8 @@ const MAX_STALE_CUE_MS = 150
 
 const noopHandle: TransitionHandle = { cancel() {} }
 
-const defaultController: SlateTransitionController = {
-  start(options) {
+const defaultController: ScreenTransitionController = {
+  start(_kind, options) {
     options?.onSwap?.()
     options?.onEnd?.()
     return noopHandle
@@ -52,7 +53,7 @@ const defaultController: SlateTransitionController = {
   },
 }
 
-const SlateTransitionContext = createContext<SlateTransitionController>(defaultController)
+const ScreenTransitionContext = createContext<ScreenTransitionController>(defaultController)
 
 function isPopoverOpen(element: HTMLElement): boolean {
   try {
@@ -62,8 +63,9 @@ function isPopoverOpen(element: HTMLElement): boolean {
   }
 }
 
-function showOverlay(element: HTMLElement) {
+function showOverlay(element: HTMLElement, kind: TransitionKind) {
   element.dataset.active = 'true'
+  element.dataset.kind = kind
   if (typeof element.showPopover === 'function') {
     try {
       if (!isPopoverOpen(element)) element.showPopover()
@@ -83,6 +85,7 @@ function hideOverlay(element: HTMLElement | null) {
     }
   }
   delete element.dataset.active
+  delete element.dataset.kind
 }
 
 function cloneAnimationData(data: Record<string, unknown>): Record<string, unknown> {
@@ -90,11 +93,11 @@ function cloneAnimationData(data: Record<string, unknown>): Record<string, unkno
   return JSON.parse(JSON.stringify(data)) as Record<string, unknown>
 }
 
-function scheduleTransitionAudio(startedAt: number, now: number): () => void {
+function scheduleTransitionAudio(cues: readonly SoundCue[], startedAt: number, now: number): () => void {
   const timers = new Set<number>()
   let cancelled = false
 
-  for (const cue of slateTransitionCues) {
+  for (const cue of cues) {
     const target = startedAt + cue.at
     const remaining = target - now
     if (remaining <= -MAX_STALE_CUE_MS) continue
@@ -129,15 +132,28 @@ function scheduleTransitionAudio(startedAt: number, now: number): () => void {
   }
 }
 
-export function SlateTransitionProvider({ children }: { children: ReactNode }) {
+export function ScreenTransitionProvider({ children }: { children: ReactNode }) {
   const overlayRef = useRef<HTMLDivElement>(null)
-  const animationRef = useRef<AnimationItem | null>(null)
+  const slateLayerRef = useRef<HTMLDivElement>(null)
+  const curtainLayerRef = useRef<HTMLDivElement>(null)
+  const animationsRef = useRef<Partial<Record<TransitionKind, AnimationItem>>>({})
   const activeRef = useRef<ActiveTransition | null>(null)
   const pendingTimersRef = useRef<Set<number>>(new Set())
+
+  const getLayer = useCallback(
+    (kind: TransitionKind) => (kind === 'slate' ? slateLayerRef.current : curtainLayerRef.current),
+    [],
+  )
+
+  const hideAllLayers = useCallback(() => {
+    if (slateLayerRef.current) delete slateLayerRef.current.dataset.active
+    if (curtainLayerRef.current) delete curtainLayerRef.current.dataset.active
+  }, [])
 
   const stopActive = useCallback((notifyEnd: boolean) => {
     const active = activeRef.current
     if (!active) {
+      hideAllLayers()
       hideOverlay(overlayRef.current)
       return
     }
@@ -146,15 +162,18 @@ export function SlateTransitionProvider({ children }: { children: ReactNode }) {
     if (active.swapTimer !== null) clearTimeout(active.swapTimer)
     if (active.endTimer !== null) clearTimeout(active.endTimer)
     active.cancelAudio?.()
+    hideAllLayers()
     hideOverlay(overlayRef.current)
     if (notifyEnd) active.onEnd?.()
-  }, [])
+  }, [hideAllLayers])
 
-  const start = useCallback((options: TransitionRunOptions = {}): TransitionHandle => {
+  const start = useCallback((kind: TransitionKind, options: TransitionRunOptions = {}): TransitionHandle => {
     const { onSwap, onEnd } = options
-    const assets = getLoadedSlateAssets()
+    const spec = TRANSITIONS[kind]
+    const assets = getLoadedTransitionAssets(kind)
     const container = overlayRef.current
-    if (!assets || !container || prefersReducedMotion()) {
+    const layer = getLayer(kind)
+    if (!assets || !container || !layer || prefersReducedMotion()) {
       onSwap?.()
       onEnd?.()
       return noopHandle
@@ -163,7 +182,7 @@ export function SlateTransitionProvider({ children }: { children: ReactNode }) {
     const now = performance.now()
     const startedAt = options.startedAt ?? now
     const initialElapsed = Math.max(0, now - startedAt)
-    if (initialElapsed >= SLATE_DURATION_MS) {
+    if (initialElapsed >= spec.durationMs) {
       onSwap?.()
       onEnd?.()
       return noopHandle
@@ -171,11 +190,11 @@ export function SlateTransitionProvider({ children }: { children: ReactNode }) {
 
     stopActive(true)
 
-    let animation = animationRef.current
+    let animation = animationsRef.current[kind]
     if (!animation) {
       try {
         animation = assets.lottie.loadAnimation({
-          container,
+          container: layer,
           renderer: 'svg',
           loop: false,
           autoplay: false,
@@ -184,8 +203,9 @@ export function SlateTransitionProvider({ children }: { children: ReactNode }) {
             preserveAspectRatio: 'xMidYMid slice',
           },
         })
-        animationRef.current = animation
+        animationsRef.current[kind] = animation
       } catch {
+        hideAllLayers()
         hideOverlay(container)
         onSwap?.()
         onEnd?.()
@@ -194,17 +214,21 @@ export function SlateTransitionProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      animation.goToAndStop(slateFrameAt(initialElapsed), true)
+      animation.goToAndStop(transitionFrameAt(kind, initialElapsed), true)
     } catch {
+      hideAllLayers()
       hideOverlay(container)
       onSwap?.()
       onEnd?.()
       return noopHandle
     }
 
-    showOverlay(container)
+    hideAllLayers()
+    layer.dataset.active = 'true'
+    showOverlay(container, kind)
 
     const active: ActiveTransition = {
+      kind,
       startedAt,
       rafId: null,
       swapTimer: null,
@@ -214,7 +238,7 @@ export function SlateTransitionProvider({ children }: { children: ReactNode }) {
       onEnd,
     }
     activeRef.current = active
-    active.cancelAudio = scheduleTransitionAudio(startedAt, now)
+    active.cancelAudio = scheduleTransitionAudio(spec.cues, startedAt, now)
 
     const runSwap = () => {
       if (activeRef.current !== active || active.swapped) return
@@ -224,7 +248,7 @@ export function SlateTransitionProvider({ children }: { children: ReactNode }) {
         active.swapTimer = null
       }
       try {
-        animation.goToAndStop(slateFrameAt(performance.now() - startedAt), true)
+        animation.goToAndStop(transitionFrameAt(kind, performance.now() - startedAt), true)
       } catch {
         // Ignore rendering errors so screen swap always completes.
       }
@@ -238,7 +262,7 @@ export function SlateTransitionProvider({ children }: { children: ReactNode }) {
     }
 
     if (onSwap) {
-      const swapTarget = startedAt + SLATE_SWAP_MS
+      const swapTarget = startedAt + spec.swapMs
       const scheduleSwap = () => {
         if (activeRef.current !== active || active.swapped) return
         const remaining = swapTarget - performance.now()
@@ -251,23 +275,23 @@ export function SlateTransitionProvider({ children }: { children: ReactNode }) {
       scheduleSwap()
     }
 
-    const remainingDuration = Math.max(0, startedAt + SLATE_DURATION_MS - now)
+    const remainingDuration = Math.max(0, startedAt + spec.durationMs - now)
     active.endTimer = window.setTimeout(finish, Math.ceil(remainingDuration) + 50)
 
     const tick = () => {
       if (activeRef.current !== active) return
       const elapsed = performance.now() - startedAt
-      if (elapsed >= SLATE_DURATION_MS) {
+      if (elapsed >= spec.durationMs) {
         finish()
         return
       }
       try {
-        animation.goToAndStop(slateFrameAt(elapsed), true)
+        animation.goToAndStop(transitionFrameAt(kind, elapsed), true)
       } catch {
         finish()
         return
       }
-      if (onSwap && !active.swapped && elapsed >= SLATE_SWAP_MS) {
+      if (onSwap && !active.swapped && elapsed >= spec.swapMs) {
         runSwap()
       }
       active.rafId = requestAnimationFrame(tick)
@@ -279,9 +303,9 @@ export function SlateTransitionProvider({ children }: { children: ReactNode }) {
         if (activeRef.current === active) stopActive(true)
       },
     }
-  }, [stopActive])
+  }, [getLayer, hideAllLayers, stopActive])
 
-  const scheduleAt = useCallback((startAt: number): (() => void) => {
+  const scheduleAt = useCallback((kind: TransitionKind, startAt: number): (() => void) => {
     let cancelled = false
     let timer: number | null = null
 
@@ -297,7 +321,7 @@ export function SlateTransitionProvider({ children }: { children: ReactNode }) {
         pendingTimersRef.current.add(timer)
         return
       }
-      start({ startedAt: startAt })
+      start(kind, { startedAt: startAt })
     }
 
     const delay = Math.max(0, Math.ceil(startAt - performance.now()))
@@ -319,39 +343,48 @@ export function SlateTransitionProvider({ children }: { children: ReactNode }) {
   }, [stopActive])
 
   const getCameraSoundDelay = useCallback(
-    () => cameraSoundDelay(activeRef.current?.startedAt ?? null, performance.now()),
+    () => cameraSoundDelay(
+      activeRef.current?.kind === 'slate' ? activeRef.current.startedAt : null,
+      performance.now(),
+    ),
     [],
   )
 
   useEffect(() => {
     const pendingTimers = pendingTimersRef.current
+    const animations = animationsRef.current
     return () => {
       for (const timer of pendingTimers) clearTimeout(timer)
       pendingTimers.clear()
       stopActive(false)
-      animationRef.current?.destroy()
-      animationRef.current = null
+      for (const kind of Object.keys(animations) as TransitionKind[]) {
+        animations[kind]?.destroy()
+        delete animations[kind]
+      }
     }
   }, [stopActive])
 
-  const controller = useMemo<SlateTransitionController>(
+  const controller = useMemo<ScreenTransitionController>(
     () => ({ start, scheduleAt, cancel, getCameraSoundDelay }),
     [cancel, getCameraSoundDelay, scheduleAt, start],
   )
 
   return (
-    <SlateTransitionContext.Provider value={controller}>
+    <ScreenTransitionContext.Provider value={controller}>
       {children}
       <div
         ref={overlayRef}
         className={styles.overlay}
         popover="manual"
         aria-hidden="true"
-      />
-    </SlateTransitionContext.Provider>
+      >
+        <div ref={slateLayerRef} className={styles.layer} data-layer="slate" />
+        <div ref={curtainLayerRef} className={styles.layer} data-layer="curtain" />
+      </div>
+    </ScreenTransitionContext.Provider>
   )
 }
 
-export function useSlateTransition(): SlateTransitionController {
-  return useContext(SlateTransitionContext)
+export function useScreenTransition(): ScreenTransitionController {
+  return useContext(ScreenTransitionContext)
 }

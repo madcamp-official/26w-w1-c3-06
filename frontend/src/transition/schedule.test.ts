@@ -1,28 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { slateTransitionCues } from '../audio/cues'
+import { curtainTransitionCues, slateTransitionCues } from '../audio/cues'
 import { duration, type Game } from '../game/machine'
 import {
   CAMERA_SOUND_HOLD_MS,
-  phaseTransitionStart,
-  shouldTransitionPhase,
-  SLATE_DURATION_MS,
-  SLATE_SWAP_MS,
-  slateFrameAt,
   cameraSoundDelay,
+  phaseTransition,
+  phaseTransitionKind,
+  transitionFrameAt,
+  TRANSITIONS,
 } from './schedule'
 
-describe('shouldTransitionPhase', () => {
-  it('returns true for start and rounds 1-4 review', () => {
-    expect(shouldTransitionPhase({ kind: 'start', since: 1000 }, 0)).toBe(true)
-    expect(shouldTransitionPhase({ kind: 'review', since: 2000 }, 0)).toBe(true)
-    expect(shouldTransitionPhase({ kind: 'review', since: 2000 }, 1)).toBe(true)
-    expect(shouldTransitionPhase({ kind: 'review', since: 2000 }, 2)).toBe(true)
-    expect(shouldTransitionPhase({ kind: 'review', since: 2000 }, 3)).toBe(true)
+describe('phaseTransitionKind', () => {
+  it('returns slate for start and rounds 1-3 review, and curtain for round 4 review', () => {
+    expect(phaseTransitionKind({ kind: 'start', since: 1000 }, 0)).toBe('slate')
+    expect(phaseTransitionKind({ kind: 'review', since: 2000 }, 0)).toBe('slate')
+    expect(phaseTransitionKind({ kind: 'review', since: 2000 }, 1)).toBe('slate')
+    expect(phaseTransitionKind({ kind: 'review', since: 2000 }, 2)).toBe('slate')
+    expect(phaseTransitionKind({ kind: 'review', since: 2000 }, 3)).toBe('curtain')
   })
 
-  it('returns false for out-of-range review rounds and all other phases', () => {
-    expect(shouldTransitionPhase({ kind: 'review', since: 2000 }, -1)).toBe(false)
-    expect(shouldTransitionPhase({ kind: 'review', since: 2000 }, 4)).toBe(false)
+  it('returns null for out-of-range review rounds and all other phases', () => {
+    expect(phaseTransitionKind({ kind: 'review', since: 2000 }, -1)).toBeNull()
+    expect(phaseTransitionKind({ kind: 'review', since: 2000 }, 4)).toBeNull()
 
     const nonTransitionPhases: readonly Game['phase'][] = [
       { kind: 'draw' },
@@ -36,39 +35,60 @@ describe('shouldTransitionPhase', () => {
       { kind: 'result', completedAt: 0, save: 'pending' },
     ]
     for (const phase of nonTransitionPhases) {
-      expect(shouldTransitionPhase(phase, 0), phase.kind).toBe(false)
-      expect(shouldTransitionPhase(phase, 2), phase.kind).toBe(false)
-      expect(shouldTransitionPhase(phase, 3), phase.kind).toBe(false)
+      expect(phaseTransitionKind(phase, 0), phase.kind).toBeNull()
+      expect(phaseTransitionKind(phase, 2), phase.kind).toBeNull()
+      expect(phaseTransitionKind(phase, 3), phase.kind).toBeNull()
     }
   })
 })
 
-describe('phaseTransitionStart', () => {
-  it('schedules start and rounds 1-4 review 400ms before the phase deadline', () => {
-    expect(phaseTransitionStart({ kind: 'start', since: 1000 }, 0)).toBe(1000 + duration.start - SLATE_SWAP_MS)
-    expect(phaseTransitionStart({ kind: 'review', since: 5000 }, 0)).toBe(5000 + duration.review - SLATE_SWAP_MS)
-    expect(phaseTransitionStart({ kind: 'review', since: 5000 }, 1)).toBe(5000 + duration.review - SLATE_SWAP_MS)
-    expect(phaseTransitionStart({ kind: 'review', since: 5000 }, 2)).toBe(5000 + duration.review - SLATE_SWAP_MS)
-    expect(phaseTransitionStart({ kind: 'review', since: 5000 }, 3)).toBe(5000 + duration.review - SLATE_SWAP_MS)
+describe('phaseTransition', () => {
+  it('schedules slate 400ms before start and rounds 1-3 review deadlines, and curtain 900ms before round 4 review deadline', () => {
+    expect(phaseTransition({ kind: 'start', since: 1000 }, 0)).toEqual({
+      kind: 'slate',
+      startAt: 1000 + duration.start - TRANSITIONS.slate.swapMs,
+    })
+    expect(phaseTransition({ kind: 'review', since: 5000 }, 0)).toEqual({
+      kind: 'slate',
+      startAt: 5000 + duration.review - TRANSITIONS.slate.swapMs,
+    })
+    expect(phaseTransition({ kind: 'review', since: 5000 }, 1)).toEqual({
+      kind: 'slate',
+      startAt: 5000 + duration.review - TRANSITIONS.slate.swapMs,
+    })
+    expect(phaseTransition({ kind: 'review', since: 5000 }, 2)).toEqual({
+      kind: 'slate',
+      startAt: 5000 + duration.review - TRANSITIONS.slate.swapMs,
+    })
+    expect(phaseTransition({ kind: 'review', since: 5000 }, 3)).toEqual({
+      kind: 'curtain',
+      startAt: 5000 + duration.review - TRANSITIONS.curtain.swapMs,
+    })
   })
 
   it('returns null for out-of-range review rounds and non-transition phases', () => {
-    expect(phaseTransitionStart({ kind: 'review', since: 5000 }, 4)).toBeNull()
-    expect(phaseTransitionStart({ kind: 'intro', since: 5000 }, 0)).toBeNull()
-    expect(phaseTransitionStart({ kind: 'draw' }, 0)).toBeNull()
-    expect(phaseTransitionStart({ kind: 'result', completedAt: 5000, save: 'saved' }, 3)).toBeNull()
+    expect(phaseTransition({ kind: 'review', since: 5000 }, 4)).toBeNull()
+    expect(phaseTransition({ kind: 'intro', since: 5000 }, 0)).toBeNull()
+    expect(phaseTransition({ kind: 'draw' }, 0)).toBeNull()
+    expect(phaseTransition({ kind: 'result', completedAt: 5000, save: 'saved' }, 3)).toBeNull()
   })
 })
 
-describe('slateFrameAt', () => {
-  it('maps elapsed milliseconds to 60fps frames clamped inside 0..66', () => {
-    expect(slateFrameAt(-10)).toBe(0)
-    expect(slateFrameAt(0)).toBe(0)
-    expect(slateFrameAt(300)).toBe(18)
-    expect(slateFrameAt(400)).toBe(24)
-    expect(slateFrameAt(700)).toBe(42)
-    expect(slateFrameAt(SLATE_DURATION_MS)).toBeLessThan(66)
-    expect(slateFrameAt(SLATE_DURATION_MS + 500)).toBeLessThan(66)
+describe('transitionFrameAt', () => {
+  it('maps elapsed milliseconds to 60fps frames clamped inside 0..frames for slate and curtain', () => {
+    expect(transitionFrameAt('slate', -10)).toBe(0)
+    expect(transitionFrameAt('slate', 0)).toBe(0)
+    expect(transitionFrameAt('slate', 300)).toBe(18)
+    expect(transitionFrameAt('slate', 400)).toBe(24)
+    expect(transitionFrameAt('slate', 700)).toBe(42)
+    expect(transitionFrameAt('slate', TRANSITIONS.slate.durationMs)).toBeLessThan(66)
+    expect(transitionFrameAt('slate', TRANSITIONS.slate.durationMs + 500)).toBeLessThan(66)
+
+    expect(transitionFrameAt('curtain', -10)).toBe(0)
+    expect(transitionFrameAt('curtain', 0)).toBe(0)
+    expect(transitionFrameAt('curtain', 900)).toBe(54)
+    expect(transitionFrameAt('curtain', TRANSITIONS.curtain.durationMs)).toBeLessThan(108)
+    expect(transitionFrameAt('curtain', TRANSITIONS.curtain.durationMs + 500)).toBeLessThan(108)
   })
 })
 
@@ -81,12 +101,34 @@ describe('cameraSoundDelay', () => {
   })
 })
 
-describe('slateTransitionCues', () => {
-  it('defines three ordered transition cues at 0ms, 390ms, and 660ms', () => {
+describe('transition specs and cues', () => {
+  it('defines slate (1100ms, swap 400ms) and curtain (1800ms, swap 900ms) with ordered cues', () => {
+    expect(TRANSITIONS.slate).toEqual({
+      kind: 'slate',
+      fps: 60,
+      frames: 66,
+      durationMs: 1100,
+      swapMs: 400,
+      cues: slateTransitionCues,
+    })
+    expect(TRANSITIONS.curtain).toEqual({
+      kind: 'curtain',
+      fps: 60,
+      frames: 108,
+      durationMs: 1800,
+      swapMs: 900,
+      cues: curtainTransitionCues,
+    })
     expect(slateTransitionCues).toEqual([
       { at: 0, sound: 'slateIn', rate: 1 },
       { at: 390, sound: 'slateClap', rate: 1 },
       { at: 660, sound: 'slateOut', rate: 1.15 },
+    ])
+    expect(curtainTransitionCues).toEqual([
+      { at: 0, sound: 'curtainDrop', rate: 1 },
+      { at: 450, sound: 'curtainClose', rate: 1 },
+      { at: 820, sound: 'curtainMeet', rate: 1 },
+      { at: 1040, sound: 'curtainOpen', rate: 1 },
     ])
   })
 })
