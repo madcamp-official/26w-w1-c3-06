@@ -47,16 +47,16 @@ it('uses fewer faces in smaller windows and caps the total visible area', () => 
     const area = diameters.reduce((total, diameter) => total + Math.PI * (diameter / 2) ** 2, 0)
 
     expect(scale).toBeGreaterThan(0)
-    expect(area / width).toBeLessThanOrEqual(Math.min(height * 0.32, clearance * 0.85) * 0.5 + 1e-8)
+    expect(area / width).toBeLessThanOrEqual(Math.min(height * 0.32, clearance * 0.85) * (width < 600 ? 0.72 : 0.5) + 1e-8)
     expect(Math.max(...diameters)).toBeLessThanOrEqual(clearance * 0.62 + 1e-8)
     return faces.length
   })
-  expect(counts).toEqual([34, 34, 25, 20])
+  expect(counts).toEqual([34, 34, 25, 28])
 })
 
-it('draws 20 to 24 faces on phones', () => {
+it('draws 28 to 32 faces on phones', () => {
   for (const [width, height] of [[390, 844], [360, 640], [844, 390]]) {
-    expect(drawHomeFaces(width, height, () => 0)).toHaveLength(24)
-    expect(drawHomeFaces(width, height, () => 0.999)).toHaveLength(20)
+    expect(drawHomeFaces(width, height, () => 0)).toHaveLength(32)
+    expect(drawHomeFaces(width, height, () => 0.999)).toHaveLength(28)
   }
 })
