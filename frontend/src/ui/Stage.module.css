@@ -37,7 +37,7 @@
   background-image: radial-gradient(circle, #ffffff21 1.5px, transparent 1.8px);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .viewport::after { animation: driftDots 2.5s linear infinite; }
+  .viewport::after { animation: driftDots 2.5s linear var(--dot-delay, 0s) infinite; }
 }
 @keyframes driftDots { to { transform: translate3d(var(--dot-tile), var(--dot-tile), 0); } }
 .number {
