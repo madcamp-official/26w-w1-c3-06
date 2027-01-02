@@ -72,7 +72,7 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
   }
 
   return (
-    <Stage animatedDots title={modal === 'consent' ? '이용 동의' : modal === 'setup' ? '게임 설정' : ''} screen={modal ? modal === 'consent' && checked ? 'consent-checked' : modal : 'home'}>
+    <Stage title={modal === 'consent' ? '이용 동의' : modal === 'setup' ? '게임 설정' : ''} screen={modal ? modal === 'consent' && checked ? 'consent-checked' : modal : 'home'}>
       <div className={styles.home}>
         <img className={styles.lights} src={stageAsset('lights')} alt="" />
         <div ref={faces} className={styles.faces} aria-hidden="true" />
