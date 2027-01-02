@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { gifEncoder } from './gifEncoding'
 import { fitGif, gifDelay, gifLimit } from './gifSettings'
-import { photoFilename } from './photoFile'
+import { shareFilename } from './shareFile'
 import { frameTime } from './timing'
 
 it('samples the middle of a still and evenly spaced centers of the middle three seconds', () => {
@@ -31,8 +31,8 @@ it('retries an oversized encode with smaller frames and less sampling', async ()
   expect(tooBig).toHaveBeenCalledTimes(3)
 })
 
-it.each([['image/gif', 'gif'], ['image/jpeg', 'jpg']])('names %s files from their blob type', (type, extension) => {
-  expect(photoFilename('배우/기록', new Blob([], { type }))).toBe(`배우_기록.${extension}`)
+it.each([['image/gif', 'gif'], ['image/jpeg', 'jpg'], ['video/mp4', 'mp4']])('names %s files from their type', (type, extension) => {
+  expect(shareFilename('배우/기록', type)).toBe(`배우_기록.${extension}`)
 })
 
 it('encodes a transparent delta at its actual position and keeps the loop timing', () => {

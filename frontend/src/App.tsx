@@ -50,7 +50,7 @@ interface GameSessionProps {
 function GameSession(props: GameSessionProps) {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
-  const { stream, status, connect, stop } = useCamera()
+  const { stream, status, blocked, connect, stop } = useCamera()
 
   useEffect(() => {
     if (status === 'idle' && (pathname === cameraPath || pathname === drawPath)) void connect()
@@ -62,13 +62,13 @@ function GameSession(props: GameSessionProps) {
   }, [navigate, pathname, status])
 
   if (pathname === cameraPath) {
-    return <Camera stream={stream} status={status} retry={() => { void connect() }}
+    return <Camera stream={stream} status={status} blockedDevices={blocked} retry={() => { void connect() }}
       ready={() => navigate({ pathname: drawPath, search })} />
   }
-  return <Play {...props} stream={stream} status={status} connect={connect} stop={stop} />
+  return <Play {...props} stream={stream} status={status} blocked={blocked} connect={connect} stop={stop} />
 }
 
-function Play({ session, again, home, stream, status, connect, stop }: GameSessionProps & Pick<ReturnType<typeof useCamera>, 'stream' | 'status' | 'connect' | 'stop'>) {
+function Play({ session, again, home, stream, status, blocked, connect, stop }: GameSessionProps & Pick<ReturnType<typeof useCamera>, 'stream' | 'status' | 'blocked' | 'connect' | 'stop'>) {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const transition = useSlateTransition()
@@ -124,7 +124,7 @@ function Play({ session, again, home, stream, status, connect, stop }: GameSessi
       {destination === drawPath ? <DrawScreen game={game} seconds={seconds} connected={stream !== null} spin={() => {
         dispatch({ type: 'draw', draw: dealGame(), now: performance.now() })
       }} /> : <RoundScreen game={game} stream={stream} seconds={seconds} remaining={remaining}
-        status={status} reconnect={() => { void connect() }} retake={() => dispatch({ type: 'retake', now: performance.now() })} skip={skipTake} />}
+        status={status} blockedDevices={blocked} reconnect={() => { void connect() }} retake={() => dispatch({ type: 'retake', now: performance.now() })} skip={skipTake} />}
     </>
   }
   if (record) {

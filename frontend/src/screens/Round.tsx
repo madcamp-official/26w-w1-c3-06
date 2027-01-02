@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { emotionIcon, type Emotion } from '../game/emotions'
 import { currentActor, duration, orderForRound, roundScenes, type Actor, type Game } from '../game/machine'
 import { rank, sceneScore, scoreLabel } from '../game/results'
+import { type BlockedDevices, deviceNames } from '../media/devices'
 import type { CameraStatus } from '../media/useCamera'
 import { Button } from '../ui/Controls'
 import { NumberArt, Stage, stageInk } from '../ui/Stage'
@@ -48,10 +49,11 @@ function RoundHeader({ line, emotions, round }: { line: string; emotions: readon
   )
 }
 
-export function RoundScreen({ game, stream, status, seconds, remaining, reconnect, retake, skip }: {
+export function RoundScreen({ game, stream, status, blockedDevices, seconds, remaining, reconnect, retake, skip }: {
   game: Game
   stream: MediaStream | null
   status: CameraStatus
+  blockedDevices: BlockedDevices
   seconds: number
   remaining: number
   reconnect: () => void
@@ -89,8 +91,8 @@ export function RoundScreen({ game, stream, status, seconds, remaining, reconnec
             <CameraVideo stream={stream} />
             <div className={`${styles.nextActor} ${styles.retake}`}>
               <p>녹화하지 못했습니다</p><strong>{actor.name}</strong>
-              <span>{connected ? '같은 감정으로 다시 찍어 주세요' : status === 'loading' ? '카메라를 연결하고 있습니다' : '카메라 연결을 확인해 주세요'}</span>
-              <Button tone="violet" data-sound={connected ? 'none' : undefined} disabled={status === 'loading'} onClick={connected ? retake : reconnect}>{connected ? '다시 찍기' : '카메라 다시 연결'}</Button>
+              <span>{connected ? '같은 감정으로 다시 찍어 주세요' : status === 'loading' ? '카메라를 연결하고 있습니다' : `${deviceNames(blockedDevices)} 연결을 확인해 주세요`}</span>
+              <Button tone="violet" data-sound={connected ? 'none' : undefined} disabled={status === 'loading'} onClick={connected ? retake : reconnect}>{connected ? '다시 찍기' : `${deviceNames(blockedDevices)} 다시 연결`}</Button>
               <Button size="compact" data-sound="none" onClick={skip}>0점으로 넘어가기</Button>
             </div>
           </div>

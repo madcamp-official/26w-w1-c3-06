@@ -1,6 +1,6 @@
 # 백엔드 DB 스키마
 
-이 문서는 `backend/migrations/001_initial.sql`부터 `backend/migrations/004_allow_gif_shared_photos.sql`까지 구현된 PostgreSQL 16 스키마와 설계 근거를 정리합니다.
+이 문서는 `backend/migrations/001_initial.sql`부터 `backend/migrations/005_add_shared_photo_video.sql`까지 구현된 PostgreSQL 16 스키마와 설계 근거를 정리합니다.
 
 ## ERD
 
@@ -80,6 +80,8 @@ erDiagram
         text content_sha256
         text photo_path
         text photo_mime
+        text video_path
+        int video_byte_size
         int byte_size
         timestamptz created_at
     }
@@ -194,7 +196,7 @@ UTC 날짜별 채점 요청 누적 횟수를 관리하는 운영 테이블입니
 
 ### `shared_photos`
 
-게임별로 업로드된 QR 공유용 GIF 및 JPEG 사진의 메타데이터와 토큰을 저장합니다. 003에서 테이블을 도입했고, 004에서 기존 JPEG 레코드를 보존하면서 GIF를 허용합니다.
+게임별로 업로드된 QR 공유용 GIF 및 JPEG 사진의 메타데이터와 토큰을 저장합니다. 003에서 테이블을 도입했고, 004에서 기존 JPEG 레코드를 보존하면서 GIF를 허용합니다. 005에서 사진과 같은 토큰으로 MP4를 제공할 수 있도록 선택 열 두 개를 추가합니다.
 
 | 컬럼 | 타입 | NULL | 기본값 | 제약조건 | 설명 |
 |---|---|---|---|---|---|
@@ -205,7 +207,11 @@ UTC 날짜별 채점 요청 누적 횟수를 관리하는 운영 테이블입니
 | `photo_path` | `TEXT` | `NOT NULL` | 없음 | `CHECK (photo_path = btrim(photo_path) AND char_length(photo_path) > 0)` | `MEDIA_DIR` 기준 사진 상대 경로 (`games/<gameId>/photos/<id>.<gif 또는 jpg>`) |
 | `photo_mime` | `TEXT` | `NOT NULL` | 없음 | `CHECK (photo_mime IN ('image/jpeg', 'image/gif'))` | 검증된 사진 MIME 타입 |
 | `byte_size` | `INT` | `NOT NULL` | 없음 | `CHECK (byte_size BETWEEN 1 AND 5242880)` | 사진 바이트 크기 (최대 5 MiB) |
+| `video_path` | `TEXT` | `NULL` | 없음 | 첨부 시 공백을 제거한 비어 있지 않은 경로 | `MEDIA_DIR` 기준 MP4 상대 경로 (`games/<gameId>/photos/<id>.mp4`) |
+| `video_byte_size` | `INT` | `NULL` | 없음 | 첨부 시 1~10,485,760바이트 | MP4 파일 크기 (최대 10 MiB) |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL` | `now()` | 없음 | 사진 업로드 시각 |
+
+영상 경로와 크기는 함께 채웁니다. 005 적용 시 기존 JPEG와 GIF에는 두 값이 모두 `NULL`로 추가됩니다.
 
 테이블 제약조건은 다음과 같습니다.
 
@@ -225,9 +231,9 @@ UTC 날짜별 채점 요청 누적 횟수를 관리하는 운영 테이블입니
 
 ## README 초기 Supabase 스키마와의 차이
 
-`README.md`의 초기 DB 설계는 Supabase와 브라우저 직접 연동 전제를 기준으로 작성되었습니다. 현재 구현(`backend/migrations/001_initial.sql`, `002_allow_two_players.sql`, `003_share_links_and_photos.sql`, `004_allow_gif_shared_photos.sql`)은 단일 VM PostgreSQL과 Fastify API 서버 구조에 맞게 다음과 같이 변경되었습니다.
+`README.md`의 초기 DB 설계는 Supabase와 브라우저 직접 연동 전제를 기준으로 작성되었습니다. 현재 구현(`backend/migrations/001_initial.sql`, `002_allow_two_players.sql`, `003_share_links_and_photos.sql`, `004_allow_gif_shared_photos.sql`, `005_add_shared_photo_video.sql`)은 단일 VM PostgreSQL과 Fastify API 서버 구조에 맞게 다음과 같이 변경되었습니다.
 
-| 항목 | README 초기 스키마 (Supabase) | 현재 백엔드 스키마 (`001`~`004`) |
+| 항목 | README 초기 스키마 (Supabase) | 현재 백엔드 스키마 (`001`~`005`) |
 |---|---|---|
 | 기기 인증 | `games.client_id UUID` 평문 헤더(`X-Client-Id`) 기반 | `devices` 테이블 분리, SHA-256 `token_hash` 저장, `games.device_id` FK |
 | 접근 제어 | Supabase RLS (`ENABLE ROW LEVEL SECURITY`) | RLS 제거, Fastify API에서 `device_id` 조건으로 격리 |
@@ -277,7 +283,7 @@ UTC 날짜별 채점 요청 누적 횟수를 관리하는 운영 테이블입니
 - 재채점 요청(`POST /api/games/:gameId/rescore`): `games` 행에 `FOR UPDATE` 잠금을 잡은 뒤 실패한 `performances`를 조회해 할당량을 예약하고 `pending`으로 되돌립니다.
 - 채점 결과 저장 및 게임 완료(`ScoringQueue.persistScored`, `finalizeGameIfReady`): `games` 행에 `FOR UPDATE` 잠금을 잡은 뒤 `performances`를 `scored`로 갱신합니다. 모든 연기(`player_count * 4`)가 `scored`에 도달하면 같은 트랜잭션 안에서 `players.total_score`와 `players.final_rank`를 계산하고 `games.status`를 `'completed'`로 바꿉니다.
 - 공유 링크 발급(`POST /api/games/:gameId/share`): `games` 행에 `FOR SHARE` 잠금을 잡은 뒤 `INSERT INTO game_shares ... ON CONFLICT (game_id) DO NOTHING`으로 동시 요청에서도 게임당 단 하나의 토큰만 발급하고 같은 토큰을 반환합니다.
-- 공유 사진 업로드(`POST /api/games/:gameId/photos`): 임시 파일로 스트리밍하며 SHA-256을 계산한 뒤 트랜잭션 안에서 `games` 행에 `FOR UPDATE` 잠금을 잡습니다. 같은 게임의 동시 사진 업로드와 삭제를 직렬화하여 SHA-256 중복 확인, 20장 상한 검사, 디스크 커밋(`rename`)을 원자적으로 처리합니다.
+- 공유 사진 업로드(`POST /api/games/:gameId/photos`): 임시 파일로 스트리밍하며 SHA-256을 계산한 뒤 트랜잭션 안에서 `games` 행에 `FOR UPDATE` 잠금을 잡습니다. 같은 게임의 동시 사진 업로드와 삭제를 직렬화하여 SHA-256 중복 확인, 20장 상한 검사, 최초 영상 첨부, 디스크 커밋(`rename`)을 원자적으로 처리합니다. 첨부 영상은 같은 게임 폴더에 두어 게임 삭제 시 사진과 함께 정리합니다.
 - 게임 삭제(`DELETE /api/games/:gameId`): `scoringQueue.cancelGame`으로 대기 및 진행 중인 채점을 중단한 뒤 `DELETE FROM games`로 행 잠금을 획득해 `ON DELETE CASCADE`로 `players`, `performances`, `game_shares`, `shared_photos`를 함께 지우고 미디어 디렉터리를 정리합니다. DB 커밋 뒤 디스크 정리 전에 장애가 나더라도 다음 서버 시작 시 `games` 테이블에 없는 `<MEDIA_DIR>/games/<UUID>` 디렉터리를 삭제합니다. UUID 형식이 아닌 항목은 유지합니다.
 
 ### 마이그레이션 전략
