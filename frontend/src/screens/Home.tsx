@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { useLocation, useNavigate } from 'react-router'
 import type { Actor } from '../game/machine'
 import { distinctNames } from '../game/names'
+import { preloadSlateAssets } from '../transition/loader'
+import { useSlateTransition, type TransitionHandle } from '../transition/SlateTransition'
 import { Button, Modal } from '../ui/Controls'
 import { Stage, stageAsset } from '../ui/Stage'
 import styles from './Home.module.css'
@@ -34,13 +36,36 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
 
   const navigate = useNavigate()
   const { search, state } = useLocation()
+  const transition = useSlateTransition()
   const modal = state?.showSetup ? (consent ? 'setup' : 'consent') : null
   const [checked, setChecked] = useState(false)
   const [count, setCount] = useState(initialActors?.length ?? 4)
   const [names, setNames] = useState(() => Array.from({ length: 4 }, (_, i) => initialActors?.[i]?.name ?? ''))
+  const [starting, setStarting] = useState(false)
+  const startingRef = useRef(false)
+  const pendingStartRef = useRef<TransitionHandle | null>(null)
   const valid = names.slice(0, count).every(name => name.trim())
   const finalNames = distinctNames(names.slice(0, count))
   const numbered = finalNames.filter((name, index) => names[index].trim() && name !== names[index].trim())
+
+  useEffect(() => {
+    void preloadSlateAssets()
+  }, [])
+
+  useEffect(() => {
+    if (modal !== 'setup' && pendingStartRef.current) {
+      pendingStartRef.current.cancel()
+      pendingStartRef.current = null
+      startingRef.current = false
+      setStarting(false)
+    }
+  }, [modal])
+
+  useEffect(() => () => {
+    pendingStartRef.current?.cancel()
+    pendingStartRef.current = null
+    startingRef.current = false
+  }, [])
 
   function start() {
     setChecked(false)
@@ -48,12 +73,13 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
   }
 
   function closeSetup() {
+    if (startingRef.current) return
     navigate(-1)
   }
 
   function handleNameKey(event: KeyboardEvent<HTMLInputElement>, index: number) {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
-    if (event.repeat) {
+    if (startingRef.current || event.repeat) {
       event.preventDefault()
       return
     }
@@ -67,8 +93,27 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!valid) return
-    begin(finalNames.map(name => ({ id: crypto.randomUUID(), name })))
+    if (!valid || startingRef.current) return
+    const actors = finalNames.map(name => ({ id: crypto.randomUUID(), name }))
+    startingRef.current = true
+    setStarting(true)
+    let swapped = false
+    const handle = transition.start({
+      onSwap: () => {
+        swapped = true
+        pendingStartRef.current = null
+        startingRef.current = false
+        begin(actors)
+      },
+      onEnd: () => {
+        if (!swapped) {
+          pendingStartRef.current = null
+          startingRef.current = false
+          setStarting(false)
+        }
+      },
+    })
+    if (!swapped) pendingStartRef.current = handle
   }
 
   return (
@@ -99,7 +144,7 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
           <Button tone="violet" disabled={!checked} onClick={giveConsent}>다음</Button>
         </div>
       </Modal>
-      <Modal open={modal === 'setup'} title="게임 설정" onClose={closeSetup}>
+      <Modal open={modal === 'setup'} title="게임 설정" onClose={closeSetup} locked={starting}>
         <form className={styles.form} onSubmit={submit}>
           <div className={styles.count}>
             <strong>인원수</strong>
@@ -126,8 +171,8 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
           </div>
           <p className={styles.nameNote} role="status">{numbered.length > 0 && `같은 이름은 ${numbered.join(', ')}처럼 구분합니다`}</p>
           <div className={styles.dialogActions}>
-            <Button tone="light" data-sound="back" onClick={closeSetup}>취소</Button>
-            <Button tone="violet" type="submit" data-sound="go" disabled={!valid}>시작</Button>
+            <Button tone="light" data-sound={starting ? 'none' : 'back'} onClick={closeSetup}>취소</Button>
+            <Button tone="violet" type="submit" data-sound={starting ? 'none' : 'go'} disabled={!valid}>시작</Button>
           </div>
         </form>
       </Modal>
