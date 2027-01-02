@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { ApiError, type ApiClient } from './api/client'
+import { serverShare } from './share'
 import { serverServices } from './server'
 
 it('publishes addresses and opens shared games without a device', async () => {
@@ -39,4 +40,26 @@ it.each([['image/gif', 'gif'], ['image/jpeg', 'jpg']])('uploads %s with the matc
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+it('adds a named MP4 to a photo upload and discovers and fetches it anonymously', async () => {
+  const missing = new ApiError(404, 'NOT_FOUND', '')
+  const video = new Blob(['mp4'], { type: 'video/mp4' })
+  const signal = new AbortController().signal
+  const request = vi.fn()
+    .mockResolvedValueOnce({ token: 'photo-token' })
+    .mockRejectedValueOnce(missing)
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce(video)
+  const share = serverShare({ base: '/api', request }, vi.fn(), () => 'https://example.com')
+  const photo = new Blob(['gif'], { type: 'image/gif' })
+  await expect(share.publishPhoto('game', photo, video, signal)).resolves.toBe('https://example.com/photo/photo-token')
+  const form: FormData = request.mock.calls[0][1].form
+  expect(form.get('photo')).toMatchObject({ name: 'photo.gif', type: 'image/gif' })
+  expect(form.get('video')).toMatchObject({ name: 'video.mp4', type: 'video/mp4' })
+  await expect(share.findPhotoVideo('photo-token', signal)).resolves.toBeNull()
+  await expect(share.findPhotoVideo('photo-token', signal)).resolves.toBe('/api/shared/photos/photo-token/video')
+  await expect(share.loadPhotoVideo('photo-token', signal)).resolves.toBe(video)
+  expect(request).toHaveBeenNthCalledWith(3, '/shared/photos/photo-token/video', { method: 'HEAD', anonymous: true, signal })
+  expect(request).toHaveBeenNthCalledWith(4, '/shared/photos/photo-token/video', { binary: true, anonymous: true, signal })
 })
