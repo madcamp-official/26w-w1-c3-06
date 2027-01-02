@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { scheduleSound } from '../audio/useAudio'
 import { type BlockedDevices, deviceNames } from '../media/devices'
 import { type CameraStatus, useMicrophoneLevel } from '../media/useCamera'
-import { useSlateTransition } from '../transition/SlateTransition'
+import { preloadTransitionAssets } from '../transition/loader'
+import { createPendingTransition } from '../transition/pending'
+import { useScreenTransition } from '../transition/ScreenTransition'
 import { Button } from '../ui/Controls'
 import { Stage, stageAsset } from '../ui/Stage'
 import { CameraVideo } from '../ui/Video'
@@ -19,13 +21,24 @@ export function Camera({ stream, status, blockedDevices, retry, ready }: {
   ready: () => void
 }) {
   const level = useMicrophoneLevel(stream)
-  const transition = useSlateTransition()
+  const transition = useScreenTransition()
   const blocked = status === 'blocked'
   const connected = status === 'ready'
+  const [starting, setStarting] = useState(false)
+  const [pending] = useState(() => createPendingTransition(setStarting))
   // One sound proves that the microphone works, so later pauses are fine.
   const [heard, setHeard] = useState(false)
   if (stream ? level > 0 && !heard : heard) setHeard(!heard)
   const [waited, setWaited] = useState(false)
+  useEffect(() => {
+    void preloadTransitionAssets('curtain')
+  }, [])
+  useEffect(() => {
+    if (!connected) pending.cancel()
+  }, [connected, pending])
+  useEffect(() => () => {
+    pending.cancel(false)
+  }, [pending])
   useEffect(() => {
     if (!stream || heard) return
     const timer = window.setTimeout(() => setWaited(true), silenceDelay)
@@ -40,6 +53,12 @@ export function Camera({ stream, status, blockedDevices, retry, ready }: {
     if (status === 'ready') return scheduleSound('cameraReady', 1, undefined, transition.getCameraSoundDelay())
     if (status === 'blocked') return scheduleSound('cameraBlocked', 1, undefined, transition.getCameraSoundDelay())
   }, [status, transition])
+
+  function handleReady() {
+    if (!connected) return
+    pending.start(transition, 'curtain', ready)
+  }
+
   return (
     <Stage title="카메라 및 마이크 확인" screen={blocked ? 'camera-blocked' : 'camera'}>
       <h1 className={styles.title}>{blocked ? `${names}를 켜야 시작할 수 있습니다` : '얼굴이 가운데에 들어오나요?'}</h1>
@@ -63,7 +82,7 @@ export function Camera({ stream, status, blockedDevices, retry, ready }: {
             </div>
           </div>
           <p className={styles.instructions}>{blocked ? '허용한 뒤에 다시 확인해 주세요.' : <>이 화면에 보이는 만큼만 녹화합니다.<br />한 명씩 이 자리에서 연기합니다.</>}</p>
-          {blocked ? <Button tone="violet" onClick={retry}>다시 확인</Button> : <Button tone="violet" data-sound="go" disabled={!connected} onClick={ready}>준비 완료</Button>}
+          {blocked ? <Button tone="violet" onClick={retry}>다시 확인</Button> : <Button tone="violet" data-sound={starting ? 'none' : 'go'} disabled={!connected} onClick={handleReady}>준비 완료</Button>}
         </aside>
       </div>
     </Stage>

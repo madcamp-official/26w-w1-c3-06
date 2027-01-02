@@ -26,5 +26,9 @@
 	Additional transition sounds (CC0):
 	- slate_swish.wav: edited from Kenney Casino Audio (cards-pack-take-out-1)
 	- slate_clap.wav: mixed from Kenney RPG Audio (chop) and Kenney Impact Sounds (impactWood_light_004, impactPlank_medium_004)
+	- curtain_drop.wav: edited from Kenney RPG Audio (cloth3)
+	- curtain_close.wav: mixed from Kenney Casino Audio (cards-pack-take-out-2) and Kenney RPG Audio (cloth2)
+	- curtain_meet.wav: edited from Kenney Impact Sounds (impactSoft_medium_001)
+	- curtain_open.wav: mixed from Kenney Casino Audio (cards-pack-take-out-1) and Kenney RPG Audio (cloth2)
 	All sources by Kenney (www.kenney.nl), License: Creative Commons Zero (CC0)
 	http://creativecommons.org/publicdomain/zero/1.0/

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { drawGame } from '../game/draw'
 import { createGame, deadline, duration, gameReducer } from '../game/machine'
-import { phaseCues, slateTransitionCues } from './cues'
+import { curtainTransitionCues, phaseCues, slateTransitionCues } from './cues'
 import {
   createAudioPlayer,
   MAX_DECODE_WAIT_MS,
@@ -187,7 +187,7 @@ describe('phaseCues', () => {
     ])
   })
 
-  it('defines slate transition sound cues and sound specs', () => {
+  it('defines slate and curtain transition sound cues and sound specs', () => {
     expect(slateTransitionCues).toEqual([
       { at: 0, sound: 'slateIn', rate: 1 },
       { at: 390, sound: 'slateClap', rate: 1 },
@@ -196,6 +196,17 @@ describe('phaseCues', () => {
     expect(sounds.slateIn).toEqual({ file: 'slate_swish.wav', volume: 0.45 })
     expect(sounds.slateClap).toEqual({ file: 'slate_clap.wav', volume: 0.8 })
     expect(sounds.slateOut).toEqual({ file: 'slate_swish.wav', volume: 0.35 })
+
+    expect(curtainTransitionCues).toEqual([
+      { at: 0, sound: 'curtainDrop', rate: 1 },
+      { at: 450, sound: 'curtainClose', rate: 1 },
+      { at: 820, sound: 'curtainMeet', rate: 1 },
+      { at: 1040, sound: 'curtainOpen', rate: 1 },
+    ])
+    expect(sounds.curtainDrop).toEqual({ file: 'curtain_drop.wav', volume: 0.4 })
+    expect(sounds.curtainClose).toEqual({ file: 'curtain_close.wav', volume: 0.55 })
+    expect(sounds.curtainMeet).toEqual({ file: 'curtain_meet.wav', volume: 0.4 })
+    expect(sounds.curtainOpen).toEqual({ file: 'curtain_open.wav', volume: 0.5 })
   })
 
   it('computes drawn 3-2-1 countdown from duration.drawn', () => {
@@ -232,7 +243,7 @@ describe('phaseCues', () => {
     ])
     expect(phaseCues({ kind: 'scoring' })).toEqual([{ at: 0, sound: 'recordEnd', rate: 1 }])
     expect(phaseCues({ kind: 'review' })).toEqual([{ at: 0, sound: 'review', rate: 1 }])
-    expect(phaseCues({ kind: 'result' })).toEqual([{ at: 0, sound: 'result', rate: 1 }])
+    expect(phaseCues({ kind: 'result' })).toEqual([{ at: 500, sound: 'result', rate: 1 }])
     expect(phaseCues({ kind: 'winner' })).toEqual([
       { at: 0, sound: 'fanfare', rate: 1 },
       { at: 140, sound: 'fanfare', rate: 1.26 },
