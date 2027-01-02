@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Actor } from '../game/machine'
+import { distinctNames } from '../game/names'
 import { Button, Modal } from '../ui/Controls'
 import { Stage, stageAsset } from '../ui/Stage'
 import styles from './Home.module.css'
@@ -38,6 +39,8 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
   const [count, setCount] = useState(initialActors?.length ?? 4)
   const [names, setNames] = useState(() => Array.from({ length: 4 }, (_, i) => initialActors?.[i]?.name ?? ''))
   const valid = names.slice(0, count).every(name => name.trim())
+  const finalNames = distinctNames(names.slice(0, count))
+  const numbered = finalNames.filter((name, index) => names[index].trim() && name !== names[index].trim())
 
   function start() {
     setChecked(false)
@@ -65,7 +68,7 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!valid) return
-    begin(names.slice(0, count).map(name => ({ id: crypto.randomUUID(), name: name.trim() })))
+    begin(finalNames.map(name => ({ id: crypto.randomUUID(), name })))
   }
 
   return (
@@ -121,6 +124,7 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
               </label>
             ))}
           </div>
+          <p className={styles.nameNote} role="status">{numbered.length > 0 && `같은 이름이 있어 ${numbered.join(', ')}(으)로 표시합니다`}</p>
           <div className={styles.dialogActions}>
             <Button tone="light" onClick={closeSetup}>취소</Button>
             <Button tone="violet" type="submit" disabled={!valid}>시작</Button>
