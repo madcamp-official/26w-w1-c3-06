@@ -232,7 +232,7 @@ describe('phaseCues', () => {
     ])
     expect(phaseCues({ kind: 'scoring' })).toEqual([{ at: 0, sound: 'recordEnd', rate: 1 }])
     expect(phaseCues({ kind: 'review' })).toEqual([{ at: 0, sound: 'review', rate: 1 }])
-    expect(phaseCues({ kind: 'result' })).toEqual([{ at: 0, sound: 'result', rate: 1 }])
+    expect(phaseCues({ kind: 'result' })).toEqual([{ at: 350, sound: 'result', rate: 1 }])
     expect(phaseCues({ kind: 'winner' })).toEqual([
       { at: 0, sound: 'fanfare', rate: 1 },
       { at: 140, sound: 'fanfare', rate: 1.26 },

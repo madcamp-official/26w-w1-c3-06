@@ -85,7 +85,7 @@ export function phaseCues(stage: AudioStage): readonly SoundCue[] {
     case 'review':
       return [cue(0, 'review')]
     case 'result':
-      return [cue(0, 'result')]
+      return [cue(350, 'result')]
     case 'winner':
       return [
         cue(0, 'fanfare', 1),

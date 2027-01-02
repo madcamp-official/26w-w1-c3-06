@@ -8,7 +8,7 @@ export const CAMERA_SOUND_HOLD_MS = 750
 
 export function shouldTransitionPhase(phase: Game['phase'], round: number): boolean {
   if (phase.kind === 'start') return true
-  if (phase.kind === 'review') return round >= 0 && round < 3
+  if (phase.kind === 'review') return round >= 0 && round <= 3
   return false
 }
 
