@@ -4,6 +4,13 @@ import type { Emotion } from '../game/emotions'
 
 export type Board<Row> = readonly { item: Row; place: number }[]
 
+/** Shared first places go newest first, so the newest three reach the podium and older ones move to the list. */
+export function newestWinnersFirst<Row extends PublicRecord>(board: Board<Row>): Board<Row> {
+  const winners = board.filter(({ place }) => place === 1)
+  if (winners.length < 2) return board
+  return [...winners.sort((a, b) => b.item.completedAt - a.item.completedAt), ...board.filter(({ place }) => place > 1)]
+}
+
 export interface RecordRepository {
   save(record: GameRecord): Promise<void>
   /** Games played on this computer. */

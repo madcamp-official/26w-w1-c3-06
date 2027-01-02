@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { emotionIcon, emotions } from '../game/emotions'
-import type { Board, LocalRecord, PublicRecord, RecordRepository } from '../services/records'
+import { newestWinnersFirst, type Board, type LocalRecord, type PublicRecord, type RecordRepository } from '../services/records'
 import { Button } from '../ui/Controls'
 import { Stage, stageAsset } from '../ui/Stage'
 import { SceneVideo } from '../ui/Video'
@@ -30,8 +30,9 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
   }, [all, repository])
 
   const games = all ? boards.all : boards.device
-  const rows: Board<PublicRecord> = games ?? []
+  const rows: Board<PublicRecord> = newestWinnersFirst<PublicRecord>(games ?? [])
   const podium = rows.slice(0, 3)
+  const winners = podium.filter(({ place }) => place === 1).length
   function rowKey(item: PublicRecord, index: number) {
     return isLocal(item) ? `${item.gameId}-${index}` : index
   }
@@ -56,7 +57,7 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
       </section>}
       {!!rows.length && (
         <div className={styles.content}>
-          <section className={styles.podium} aria-label="시상대">
+          <section className={styles.podium} data-winners={winners} aria-label="시상대">
             {podium.map(({ item, place }, index) => {
               const local = isLocal(item) ? item : null
               const body = (
@@ -74,11 +75,11 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
                 </>
               )
               return local
-                ? <Link key={rowKey(item, index)} className={styles.podiumEntry} data-slot={index} to={{ pathname: `/leaderboard/${local.gameId}`, search }}>{body}</Link>
-                : <article key={rowKey(item, index)} className={styles.podiumEntry} data-slot={index}>{body}</article>
+                ? <Link key={rowKey(item, index)} className={styles.podiumEntry} data-slot={index} data-place={place} to={{ pathname: `/leaderboard/${local.gameId}`, search }}>{body}</Link>
+                : <article key={rowKey(item, index)} className={styles.podiumEntry} data-slot={index} data-place={place}>{body}</article>
             })}
           </section>
-          <ol className={styles.list} start={4} aria-label="4번째 기록부터" tabIndex={all && rows.length > 3 ? 0 : undefined}>
+          <ol className={styles.list} aria-label="4번째 기록부터" tabIndex={all && rows.length > 3 ? 0 : undefined}>
             {rows.slice(3).map(({ item, place }, index) => {
               const body = <><b>{place}위</b><strong>{item.name}</strong><span>{item.line} · {shortDate.format(item.completedAt)}</span><b>{item.total}점</b></>
               return <li key={rowKey(item, index)}>
