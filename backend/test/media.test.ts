@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -16,12 +16,19 @@ import {
   detectThumbnailSignature,
   detectVideoSignature,
   extensionForMime,
+  MAX_PHOTO_BYTES,
   MAX_THUMBNAIL_BYTES,
   MAX_VIDEO_BYTES,
   normalizeMime,
+  validatePhotoMedia,
   validateThumbnailMedia,
   validateVideoMedia,
 } from '../src/media/validation.js'
+import {
+  generateShareToken,
+  isValidShareToken,
+  redactShareTokenFromUrl,
+} from '../src/share.js'
 
 function makeWebmHead(): Buffer {
   return Buffer.concat([
@@ -87,6 +94,23 @@ describe('media validation', () => {
     expect(validateThumbnailMedia('image/webp', makeWebpHead())).toBe('image/webp')
   })
 
+  it('accepts only JPEG with matching signature for shared photos', () => {
+    expect(MAX_PHOTO_BYTES).toBe(5 * 1024 * 1024)
+    expect(validatePhotoMedia('image/jpeg', makeJpegHead())).toBe('image/jpeg')
+    expect(validatePhotoMedia('Image/JPEG; charset=binary', makeJpegHead())).toBe('image/jpeg')
+
+    const rejected: Array<() => unknown> = [
+      () => validatePhotoMedia('image/webp', makeWebpHead()),
+      () => validatePhotoMedia('image/png', makePngHead()),
+      () => validatePhotoMedia('image/jpeg', makePngHead()),
+      () => validatePhotoMedia('image/jpeg', makeWebpHead()),
+      () => validatePhotoMedia(undefined, makeJpegHead()),
+    ]
+    for (const run of rejected) {
+      expect(run).toThrow(AppError)
+    }
+  })
+
   it('rejects spoofed MIME mismatches and unsupported types with 415', () => {
     const cases: Array<() => unknown> = [
       () => validateVideoMedia('video/webm', makeMp4Head()),
@@ -133,11 +157,16 @@ describe('MediaStorage', () => {
     expect(staged.size).toBe(payload.length)
     expect(staged.head.length).toBe(64)
     expect(staged.head.equals(payload.subarray(0, 64))).toBe(true)
+    expect(staged.sha256).toBe(createHash('sha256').update(payload).digest('hex'))
 
     const gameId = randomUUID()
     const performanceId = randomUUID()
     const relPath = storage.gameRelativePath(gameId, performanceId, 'video', 'webm')
     expect(relPath).toBe(`games/${gameId}/${performanceId}.webm`)
+    const photoId = randomUUID()
+    expect(storage.photoRelativePath(gameId, photoId, 'jpg')).toBe(
+      `games/${gameId}/photos/${photoId}.jpg`,
+    )
 
     await storage.commitFile(staged.tempPath, relPath)
     const written = await readFile(storage.resolvePath(relPath))
@@ -407,6 +436,33 @@ describe('media signing and URL redaction', () => {
     expect(
       redactMediaSignatureFromUrl('/api/media/performances/id/video?sig=secret&design=1'),
     ).toBe('/api/media/performances/id/video?sig=[REDACTED]&design=1')
+  })
+
+  it('generates valid share tokens and redacts them from shared URLs', () => {
+    const token = generateShareToken()
+    expect(isValidShareToken(token)).toBe(true)
+    expect(isValidShareToken('short')).toBe(false)
+    expect(isValidShareToken(`${'a'.repeat(42)}!`)).toBe(false)
+
+    expect(redactShareTokenFromUrl(`/api/shared/games/${token}`)).toBe(
+      '/api/shared/games/[REDACTED]',
+    )
+    expect(
+      redactShareTokenFromUrl(
+        `/api/shared/games/${token}/performances/${performanceId}/video?x=1`,
+      ),
+    ).toBe(`/api/shared/games/[REDACTED]/performances/${performanceId}/video?x=1`)
+    expect(redactShareTokenFromUrl(`/api/shared/photos/${token}`)).toBe(
+      '/api/shared/photos/[REDACTED]',
+    )
+    expect(redactShareTokenFromUrl(`/game/${token}`)).toBe('/game/[REDACTED]')
+    expect(redactShareTokenFromUrl(`/photo/${token}`)).toBe('/photo/[REDACTED]')
+    expect(redactShareTokenFromUrl(`/api/games/${performanceId}/share`)).toBe(
+      `/api/games/${performanceId}/share`,
+    )
+    expect(redactShareTokenFromUrl(`/api/games/${performanceId}/photos`)).toBe(
+      `/api/games/${performanceId}/photos`,
+    )
   })
 })
 

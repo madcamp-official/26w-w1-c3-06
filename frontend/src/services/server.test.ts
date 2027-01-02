@@ -80,16 +80,30 @@ it('does not repeat a request that the server refused', async () => {
   expect(request).toHaveBeenCalledTimes(1)
 })
 
-it('rescores failed takes once before it reports a finished game', async () => {
+it('asks for a rescore when a retried take had already failed', async () => {
   let rescored = 0
-  const { records } = connect(path => {
+  const { scoring } = connect((path, method) => {
+    if (path === '/games') return {}
     if (path.endsWith('/rescore')) return void rescored++
-    return game([performance({ status: 'failed' })], rescored ? { status: 'completed' } : {})
+    return method === 'PUT' ? performance({ status: 'failed' }) : game([performance({ status: 'scored', score: 64, comment: '' })])
   })
-  const saved = records.save({ id: 'game', line: '', actors, scenes: [], completedAt: 0 })
-  await vi.advanceTimersByTimeAsync(3000)
-  await saved
+  await scoring.begin?.(start)
+  const result = scoring.score({ ...take, video: new Blob(['x'], { type: 'video/webm' }) }, new AbortController().signal)
+  await vi.advanceTimersByTimeAsync(2000)
+  await expect(result).resolves.toMatchObject({ score: 64 })
   expect(rescored).toBe(1)
+})
+
+it('reports a take that fails again, and a game that cannot close yet', async () => {
+  const { scoring, records } = connect((path, method) => {
+    if (path === '/games' || path.endsWith('/rescore')) return {}
+    return method === 'PUT' ? performance({ status: 'failed' }) : game([performance({ status: 'failed' })])
+  })
+  await scoring.begin?.(start)
+  const result = expect(scoring.score({ ...take, video: new Blob(['x'], { type: 'video/webm' }) }, new AbortController().signal)).rejects.toThrow()
+  await vi.advanceTimersByTimeAsync(2000)
+  await result
+  await expect(records.save({ id: 'game', line: '', actors, scenes: [], completedAt: 0 })).rejects.toThrow()
 })
 
 it('maps server games and leaderboards to the shapes that the screens use', async () => {

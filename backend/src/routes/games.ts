@@ -2,25 +2,22 @@ import type { FastifyInstance } from 'fastify'
 import {
   createGameRequestSchema,
   createGameResponseSchema,
-  gameDetailResponseSchema,
   gameIdParamsSchema,
   rescoreResponseSchema,
   type CreateGameRequest,
   type CreateGameResponse,
-  type PerformanceResponse,
 } from '../contracts.js'
 import { AppError } from '../errors.js'
 import {
   enforceRateLimit,
   isPgUniqueViolation,
-  mapPerformanceRow,
+  loadGameDetail,
   mapPlayerSummaryRow,
   requireDeviceAuth,
   reserveDailyScoringQuota,
   resolveClientIp,
   toIsoString,
   type GameRow,
-  type PerformanceRow,
   type PlayerRow,
   type RouteContext,
 } from './context.js'
@@ -173,42 +170,7 @@ export function registerGameRoutes(app: FastifyInstance, ctx: RouteContext): voi
       throw new AppError(404, 'NOT_FOUND', 'Game not found')
     }
 
-    const playersRes = await ctx.pool.query<PlayerRow>(
-      'SELECT * FROM players WHERE game_id = $1 ORDER BY position ASC',
-      [params.gameId],
-    )
-    const performancesRes = await ctx.pool.query<PerformanceRow>(
-      `SELECT pf.*
-       FROM performances pf
-       JOIN players pl ON pl.id = pf.player_id
-       WHERE pl.game_id = $1
-       ORDER BY pf.round_no ASC`,
-      [params.gameId],
-    )
-
-    const byPlayer = new Map<string, PerformanceResponse[]>()
-    for (const perf of performancesRes.rows) {
-      const list = byPlayer.get(perf.player_id) ?? []
-      list.push(mapPerformanceRow(perf))
-      byPlayer.set(perf.player_id, list)
-    }
-
-    const response = gameDetailResponseSchema.parse({
-      id: game.id,
-      status: game.status,
-      line: game.line,
-      emotions: game.emotions,
-      scorer: game.scorer,
-      consentVersion: game.consent_version,
-      consentedAt: toIsoString(game.consented_at),
-      createdAt: toIsoString(game.created_at),
-      completedAt: game.completed_at !== null ? toIsoString(game.completed_at) : null,
-      players: playersRes.rows.map((player) => ({
-        ...mapPlayerSummaryRow(player),
-        performances: byPlayer.get(player.id) ?? [],
-      })),
-    })
-
+    const response = await loadGameDetail(ctx.pool, game)
     return reply.status(200).send(response)
   })
 
