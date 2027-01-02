@@ -86,10 +86,6 @@ function Play({ session, again, home, stream, status, blocked, connect, stop }: 
     return transition.scheduleAt(transitionStart)
   }, [transition, transitionStart])
 
-  useEffect(() => () => {
-    transition.cancel()
-  }, [transition])
-
   useEffect(() => {
     if (phase.kind === 'result') stop()
   }, [phase.kind, stop])
