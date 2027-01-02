@@ -30,6 +30,12 @@ const spinCues: readonly SoundCue[] = [
 
 const roundIntroRates = [1, 1.06, 1.12, 1.19] as const
 
+export const slateTransitionCues: readonly SoundCue[] = [
+  cue(0, 'slateIn', 1),
+  cue(390, 'slateClap', 1),
+  cue(660, 'slateOut', 1.15),
+]
+
 function cue(at: number, sound: SoundName, rate = 1): SoundCue {
   return { at, sound, rate }
 }
@@ -64,7 +70,7 @@ export function phaseCues(stage: AudioStage): readonly SoundCue[] {
     case 'intro': {
       const rateIndex = Math.max(0, Math.min(stage.round, roundIntroRates.length - 1))
       return [
-        cue(0, 'roundIntro', roundIntroRates[rateIndex]),
+        cue(350, 'roundIntro', roundIntroRates[rateIndex]),
         ...preRecordCues(duration.intro),
       ]
     }

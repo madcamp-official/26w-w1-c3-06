@@ -58,8 +58,8 @@ export function scheduleCues(
   }
 }
 
-export function scheduleSound(sound: SoundName, rate = 1, player: AudioPlayer = audio): () => void {
-  return scheduleCues([{ at: 0, sound, rate }], player)
+export function scheduleSound(sound: SoundName, rate = 1, player: AudioPlayer = audio, delay = 0): () => void {
+  return scheduleCues([{ at: Math.max(0, delay), sound, rate }], player)
 }
 
 export function useGlobalAudio(player: AudioPlayer = audio) {
@@ -70,7 +70,7 @@ export function useGlobalAudio(player: AudioPlayer = audio) {
       if (resolved) player.play(resolved.sound, { rate: resolved.rate })
     }
     const onCancel = (event: Event) => {
-      if (event.target instanceof HTMLDialogElement) {
+      if (event.target instanceof HTMLDialogElement && event.target.getAttribute('data-sound') !== 'none') {
         player.play('back')
       }
     }

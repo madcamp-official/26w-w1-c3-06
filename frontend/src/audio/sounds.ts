@@ -38,6 +38,10 @@ export const sounds = {
   fanfare: { file: 'confirmation_001.wav', volume: 0.6 },
   fanfareSparkle: { file: 'glass_004.wav', volume: 0.4 },
   best: { file: 'glass_001.wav', volume: 0.35 },
+
+  slateIn: { file: 'slate_swish.wav', volume: 0.45 },
+  slateClap: { file: 'slate_clap.wav', volume: 0.8 },
+  slateOut: { file: 'slate_swish.wav', volume: 0.35 },
 } as const satisfies Record<string, SoundSpec>
 
 export type SoundName = keyof typeof sounds
