@@ -31,6 +31,7 @@ export const sounds = {
   startChime: { file: 'confirmation_001.wav', volume: 0.6 },
   roundIntro: { file: 'maximize_009.wav', volume: 0.45 },
   recordEnd: { file: 'toggle_002.wav', volume: 0.5 },
+  retake: { file: 'error_006.wav', volume: 0.5 },
   review: { file: 'confirmation_002.wav', volume: 0.5 },
 
   result: { file: 'open_002.wav', volume: 0.4 },

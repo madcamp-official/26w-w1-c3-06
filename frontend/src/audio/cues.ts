@@ -8,7 +8,7 @@ export interface SoundCue {
 }
 
 export type AudioStage =
-  | { readonly kind: 'draw' | 'spin' | 'drawn' | 'start' | 'record' | 'next' | 'scoring' | 'review' | 'result' | 'winner' | 'best' | 'share' }
+  | { readonly kind: 'draw' | 'spin' | 'drawn' | 'start' | 'record' | 'next' | 'retake' | 'scoring' | 'review' | 'result' | 'winner' | 'best' | 'share' }
   | { readonly kind: 'intro'; readonly round: number }
 
 const reelTickTimes = [190, 269, 349, 431, 519, 618, 732, 872, 1054, 1314] as const
@@ -73,6 +73,8 @@ export function phaseCues(stage: AudioStage): readonly SoundCue[] {
         cue(0, 'recordEnd'),
         ...preRecordCues(duration.next),
       ]
+    case 'retake':
+      return [cue(0, 'retake')]
     case 'scoring':
       return [cue(0, 'recordEnd')]
     case 'review':
