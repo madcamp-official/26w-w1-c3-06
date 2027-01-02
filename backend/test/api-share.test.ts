@@ -502,7 +502,12 @@ describe('Share API: game links, shared videos, shared photos, limits, and log r
     expect(range.rawPayload.toString()).toBe('ftyp')
     expect((await ctx.request({ method: 'GET', url, headers: { range: 'bytes=9999-' } })).statusCode).toBe(416)
 
-    const second = await publish({ ...photo, content: Buffer.from('GIF89a\0other photo') }, video)
+    const largestPhoto = Buffer.alloc(MAX_PHOTO_BYTES)
+    photo.content.copy(largestPhoto)
+    const largestVideo = makeMp4Payload(MAX_VIDEO_BYTES - makeMp4Payload(0).length)
+    const maxUpload = [{ ...photo, content: largestPhoto }, { ...video, content: largestVideo }]
+    expect(buildMultipartPayload(maxUpload).body.length).toBeLessThan(16_000_000)
+    const second = await publish(...maxUpload)
     expect(second.statusCode).toBe(201)
     const secondToken = shareTokenResponseSchema.parse(second.json()).token
     const stored = await db.pool.query('SELECT video_path, video_byte_size FROM shared_photos WHERE token = $1', [token])
