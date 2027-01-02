@@ -65,7 +65,7 @@ export function RecordDetail({ repository }: { repository: RecordRepository }) {
         <p className={styles.warning}>배우 {record.actors.length}명의 점수와 영상이 모두 삭제되며,<br />삭제한 기록은 되돌릴 수 없습니다.</p>
         {failed && <p role="alert">기록을 삭제하지 못했습니다.</p>}
         <div className={styles.modalActions}>
-          <Button tone="light" disabled={busy} onClick={close}>취소</Button>
+          <Button tone="light" data-sound="back" disabled={busy} onClick={close}>취소</Button>
           <Button tone="violet" disabled={busy} onClick={() => { void remove(record.id) }}>삭제</Button>
         </div>
       </Modal>
