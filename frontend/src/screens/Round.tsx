@@ -5,6 +5,7 @@ import { rank, sceneScore, scoreLabel } from '../game/results'
 import { type BlockedDevices, deviceNames } from '../media/devices'
 import type { CameraStatus } from '../media/useCamera'
 import { Button } from '../ui/Controls'
+import { nameSize } from '../ui/nameSize'
 import { NumberArt, Stage, stageInk } from '../ui/Stage'
 import { CameraVideo, SceneVideo } from '../ui/Video'
 import styles from './Round.module.css'
@@ -17,9 +18,9 @@ function Order({ actors, turn, phase }: {
   return (
     <ol className={`${styles.order} ${phase === 'intro' ? styles.horizontal : ''}`}>
       {actors.map((actor, index) => (
-        <li key={actor.id} data-current={phase === 'intro' || index === turn} aria-current={index === turn ? 'step' : undefined}>
+        <li key={actor.id} data-current={phase === 'intro' || index === turn} data-done={phase !== 'intro' && index < turn} aria-current={index === turn ? 'step' : undefined}>
           <strong>{actor.name}</strong>
-          <span>{phase === 'intro' ? `${index + 1}번째` : index < turn ? '완료' : index === turn ? phase === 'record' ? '연기 중' : phase === 'retake' ? '다시' : '다음' : phase === 'record' && index === turn + 1 ? '다음' : `${index + 1}번째`}</span>
+          <span>{phase === 'intro' ? `${index + 1}번째` : index < turn ? '완료' : index === turn ? phase === 'record' ? '연기 중' : phase === 'retake' ? '다시' : '준비' : phase !== 'retake' && index === turn + 1 ? '다음' : `${index + 1}번째`}</span>
         </li>
       ))}
     </ol>
@@ -104,25 +105,25 @@ export function RoundScreen({ game, stream, status, blockedDevices, seconds, rem
   if (phase.kind === 'record' || phase.kind === 'next') {
     const recording = phase.kind === 'record'
     return (
-      <Stage title={`${round + 1}라운드 연기`} screen={recording ? `record-${round + 1}` : 'next-actor'}>
+      <Stage title={`${round + 1}라운드 연기`} recording={recording} screen={recording ? `record-${round + 1}` : 'next-actor'}>
         {header}
-        <div className={styles.take} style={{ background: recording ? emotion.color : undefined }}>
+        <div className={`${styles.take} ${recording ? styles.filming : ''}`}>
           <div className={`${styles.camera} ${!recording ? styles.nextCamera : ''}`}>
             <CameraVideo stream={stream} />
             {recording ? (
               <><div className={styles.rec}><i />녹화 중</div><strong className={styles.nameTag}>{actor.name}</strong></>
             ) : (
               <div className={styles.nextActor}>
-                <p>{turn === 0 ? '첫 번째 배우' : '다음 배우'}</p><strong>{actor.name}</strong><span>카메라 앞에 서 주세요</span>
+                <p>{turn === 0 ? '첫 번째 배우' : '다음 배우'}</p><strong style={{ '--name-size': `${nameSize(actor.name, 390, { min: 72, max: 150 })}px` } as CSSProperties}>{actor.name}</strong><span>카메라 앞에 서 주세요</span>
               </div>
             )}
           </div>
           {recording && <div className={styles.progress} aria-hidden="true">
-            <i style={{ width: `${remaining / duration.record * 100}%`, background: stageInk(emotion.color) }} />
+            <i style={{ width: `${remaining / duration.record * 100}%` }} />
           </div>}
         </div>
         <Order actors={order} turn={turn} phase={phase.kind} />
-        <div className={styles.clock}><NumberArt value={seconds} /><p>{recording ? '초 남았습니다' : '초 뒤에 녹화합니다'}</p></div>
+        <div className={styles.clock}><NumberArt value={seconds} recording={recording} /><p>{recording ? '초 남았습니다' : '초 뒤에 녹화합니다'}</p></div>
       </Stage>
     )
   }
