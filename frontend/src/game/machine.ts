@@ -20,6 +20,8 @@ export interface Actor {
 export interface Rating {
   score: number
   comment: string
+  /** Scoring did not work. The zero stands in until another attempt succeeds. */
+  failed?: boolean
 }
 
 export interface Scene {
@@ -40,7 +42,7 @@ export interface GameRecord {
 }
 
 type Phase =
-  | { kind: 'draw' | 'scoring' }
+  | { kind: 'draw' | 'scoring' | 'retake' }
   | { kind: 'spin' | 'drawn' | 'start' | 'intro' | 'record' | 'next' | 'review'; since: number }
   | { kind: 'result'; completedAt: number; save: 'pending' | 'saved' | 'failed' }
 
@@ -58,10 +60,16 @@ export type GameEvent =
   | { type: 'draw'; draw: Draw; now: number }
   | { type: 'tick'; now: number; wallTime: number }
   | { type: 'recorded'; round: number; turn: number; video: Blob | null; lengthMs: number; now: number }
+  | { type: 'interrupted' }
+  | { type: 'retake'; now: number }
+  | { type: 'skip'; now: number }
   | { type: 'rated'; round: number; actorId: string; rating: Rating }
   | { type: 'saved'; ok: boolean }
+  | { type: 'retrySave' }
 
-export const failedRating: Rating = { score: 0, comment: '이 장면의 점수를 계산하지 못했어요.' }
+export const failedRating: Rating = { score: 0, comment: '이 장면의 점수를 계산하지 못했어요.', failed: true }
+/** The actor chose to go on without a recording, so this zero is final. */
+export const skippedRating: Rating = { score: 0, comment: '녹화하지 못한 장면이에요.' }
 
 export function createGame(id: string, actors: readonly Actor[]): Game {
   return { id, actors, draw: null, phase: { kind: 'draw' }, round: 0, turn: 0, scenes: [] }
@@ -84,6 +92,18 @@ export function deadline(phase: Phase): number | null {
   return 'since' in phase ? phase.since + duration[phase.kind] : null
 }
 
+function finishTake(game: Game, take: Pick<Scene, 'video' | 'lengthMs' | 'rating'>, now: number): Game {
+  if (!game.draw) return game
+  const scenes = [...game.scenes, {
+    actorId: currentActor(game).id, round: game.round, emotion: game.draw.emotions[game.round], ...take,
+  }]
+  if (game.turn + 1 < game.actors.length) {
+    return { ...game, scenes, turn: game.turn + 1, phase: { kind: 'next', since: now } }
+  }
+  const rated = scenes.every(item => item.rating)
+  return { ...game, scenes, phase: rated ? { kind: 'review', since: now } : { kind: 'scoring' } }
+}
+
 export function gameReducer(game: Game, event: GameEvent): Game {
   const phase = game.phase
   switch (event.type) {
@@ -91,31 +111,29 @@ export function gameReducer(game: Game, event: GameEvent): Game {
       return phase.kind === 'draw'
         ? { ...game, draw: event.draw, phase: { kind: 'spin', since: event.now } }
         : game
-    case 'recorded': {
-      if (phase.kind !== 'record' || !game.draw || event.round !== game.round || event.turn !== game.turn) return game
-      const scene: Scene = {
-        actorId: currentActor(game).id,
-        round: game.round,
-        emotion: game.draw.emotions[game.round],
-        video: event.video,
-        lengthMs: event.lengthMs,
-        rating: event.video ? null : failedRating,
-      }
-      const scenes = [...game.scenes, scene]
-      if (game.turn + 1 < game.actors.length) {
-        return { ...game, scenes, turn: game.turn + 1, phase: { kind: 'next', since: event.now } }
-      }
-      const rated = scenes.every(item => item.rating)
-      return { ...game, scenes, phase: rated ? { kind: 'review', since: event.now } : { kind: 'scoring' } }
-    }
+    case 'recorded':
+      if (phase.kind !== 'record' || event.round !== game.round || event.turn !== game.turn) return game
+      // The same actor tries again. Nothing is kept from a take without a video.
+      if (!event.video) return { ...game, phase: { kind: 'retake' } }
+      return finishTake(game, { video: event.video, lengthMs: event.lengthMs, rating: null }, event.now)
+    case 'interrupted':
+      return phase.kind === 'record' ? { ...game, phase: { kind: 'retake' } } : game
+    case 'retake':
+      return phase.kind === 'retake' ? { ...game, phase: { kind: 'next', since: event.now } } : game
+    case 'skip':
+      return phase.kind === 'retake' ? finishTake(game, { video: null, lengthMs: 0, rating: skippedRating }, event.now) : game
     case 'rated': {
       const target = game.scenes.find(scene => scene.round === event.round && scene.actorId === event.actorId)
-      if (!target || target.rating) return game
+      if (!target || (target.rating && (!target.rating.failed || event.rating.failed))) return game
       return { ...game, scenes: game.scenes.map(scene => scene === target ? { ...scene, rating: event.rating } : scene) }
     }
     case 'saved':
       return phase.kind === 'result' && phase.save === 'pending'
         ? { ...game, phase: { ...phase, save: event.ok ? 'saved' : 'failed' } }
+        : game
+    case 'retrySave':
+      return phase.kind === 'result' && phase.save === 'failed'
+        ? { ...game, phase: { ...phase, save: 'pending' } }
         : game
     case 'tick': {
       const end = deadline(phase)

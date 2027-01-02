@@ -97,10 +97,16 @@ export function serverServices(client: ApiClient, { sharing = false } = {}): Ser
       const type = video.type.split(';')[0]
       form.set('video', new Blob([video], { type }), type === 'video/mp4' ? 'take.mp4' : 'take.webm')
       let performance = await persist(() => client.request<ApiPerformance>(takePath(take), { method: 'PUT', form, signal }), signal)
+      let earlier = performance.status === 'failed'
       for (;;) {
         const result = rating(performance)
         if (result) return result
-        if (performance.status === 'failed') throw new Error('The server could not score this take.')
+        if (performance.status === 'failed') {
+          // Uploads are idempotent, so a failure known right away comes from an earlier attempt.
+          if (!earlier) throw new Error('The server could not score this take.')
+          await persist(() => client.request(`/games/${take.gameId}/rescore`, { method: 'POST', signal }), signal)
+        }
+        earlier = false
         await pause(pollMs, signal)
         const game = await loadGame(take.gameId, signal)
         performance = game.players.find(player => player.id === take.actorId)?.performances
@@ -137,13 +143,11 @@ export function serverServices(client: ApiClient, { sharing = false } = {}): Ser
   const records: RecordRepository = {
     // Takes are already on the server. Saving means waiting until the server closes the game.
     async save({ id }) {
-      let rescored = false
       for (let attempt = 0; attempt < 30; attempt++) {
         const game = await loadGame(id)
         if (game.status === 'completed') return
-        if (!rescored && game.players.some(player => player.performances.some(take => take.status === 'failed'))) {
-          rescored = true
-          await persist(() => client.request(`/games/${id}/rescore`, { method: 'POST' }))
+        if (game.players.some(player => player.performances.some(take => take.status === 'failed'))) {
+          throw new Error('Some takes have no score yet.')
         }
         await pause(pollMs)
       }

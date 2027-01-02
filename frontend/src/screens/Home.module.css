@@ -21,6 +21,8 @@
 .count { justify-content: space-between; font-size: 20px; }
 .count > div { gap: 24px; font-size: 24px; }
 .count button { width: 50px; min-height: 46px; padding: 0; font-size: 27px; }
+.nameNote { margin-top: -6px; color: var(--muted); font-size: 16px; }
+.nameNote:empty { display: none; }
 .names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .names label { display: grid; gap: 6px; font-size: 16px; font-weight: 750; }
 .names input { width: 100%; min-width: 0; padding: 10px 14px; min-height: 54px; border: 2px solid #8976b3; background: var(--input); border-radius: 10px; color: var(--night); font-size: 19px; font-weight: 750; }
