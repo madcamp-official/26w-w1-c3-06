@@ -90,7 +90,7 @@ export function RoundScreen({ game, stream, status, seconds, remaining, reconnec
               <p>녹화하지 못했습니다</p><strong>{actor.name}</strong>
               <span>{connected ? '같은 감정으로 다시 찍어 주세요' : status === 'loading' ? '카메라를 연결하고 있습니다' : '카메라 연결을 확인해 주세요'}</span>
               <Button tone="violet" disabled={status === 'loading'} onClick={connected ? retake : reconnect}>{connected ? '다시 찍기' : '카메라 다시 연결'}</Button>
-              <Button tone="light" size="compact" onClick={skip}>0점으로 넘어가기</Button>
+              <Button size="compact" onClick={skip}>0점으로 넘어가기</Button>
             </div>
           </div>
         </div>

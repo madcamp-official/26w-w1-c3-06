@@ -124,7 +124,7 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
               </label>
             ))}
           </div>
-          <p className={styles.nameNote} role="status">{numbered.length > 0 && `같은 이름이 있어 ${numbered.join(', ')}(으)로 표시합니다`}</p>
+          <p className={styles.nameNote} role="status">{numbered.length > 0 && `같은 이름은 ${numbered.join(', ')}처럼 구분합니다`}</p>
           <div className={styles.dialogActions}>
             <Button tone="light" onClick={closeSetup}>취소</Button>
             <Button tone="violet" type="submit" disabled={!valid}>시작</Button>
