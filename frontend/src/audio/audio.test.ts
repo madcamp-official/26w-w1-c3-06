@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { duration } from '../game/machine'
+import { drawGame } from '../game/draw'
+import { createGame, deadline, duration, gameReducer } from '../game/machine'
 import { phaseCues } from './cues'
 import {
   createAudioPlayer,
@@ -209,6 +210,11 @@ describe('phaseCues', () => {
     ])
   })
 
+  it('schedules retake with error_006 at 0ms, volume 0.5, rate 1', () => {
+    expect(phaseCues({ kind: 'retake' })).toEqual([{ at: 0, sound: 'retake', rate: 1 }])
+    expect(sounds.retake).toEqual({ file: 'error_006.wav', volume: 0.5 })
+  })
+
   it('schedules start, scoring, review, result, winner fanfare, and best', () => {
     expect(phaseCues({ kind: 'start' })).toEqual([
       { at: 0, sound: 'startOpen', rate: 1 },
@@ -359,5 +365,45 @@ describe('scheduleCues', () => {
       [sounds.fanfareSparkle.file, 1],
     ])
     cancelSecondMount()
+  })
+
+  it('unblocks playback when record transitions to retake so the retake cue plays once', async () => {
+    vi.useFakeTimers()
+    const env = createFakeAudioEnv()
+    env.player.unlock()
+    await env.flush()
+
+    let game = createGame('g1', [{ id: 'a', name: '수빈' }, { id: 'b', name: '정우' }])
+    game = gameReducer(game, { type: 'draw', draw: drawGame(() => 0), now: 0 })
+    for (let i = 0; i < 4; i++) {
+      game = gameReducer(game, { type: 'tick', now: deadline(game.phase) ?? 0, wallTime: 0 })
+    }
+    expect(game.phase.kind).toBe('record')
+
+    env.player.setRecording(game.phase.kind === 'record')
+    expect(env.player.isRecording()).toBe(true)
+    env.player.play('tap')
+    expect(env.started).toHaveLength(0)
+
+    game = gameReducer(game, { type: 'interrupted' })
+    expect(game.phase.kind).toBe('retake')
+
+    env.player.setRecording(game.phase.kind === 'record')
+    expect(env.player.isRecording()).toBe(false)
+    const cancel = scheduleCues(phaseCues({ kind: 'retake' }), env.player)
+    vi.advanceTimersByTime(10)
+    expect(env.started).toEqual([
+      { file: 'error_006.wav', volume: 0.5, rate: 1, stopped: false },
+    ])
+    cancel()
+
+    game = gameReducer(game, { type: 'retake', now: 20000 })
+    expect(game.phase.kind).toBe('next')
+    game = gameReducer(game, { type: 'tick', now: deadline(game.phase) ?? 22000, wallTime: 0 })
+    expect(game.phase.kind).toBe('record')
+    env.player.setRecording(game.phase.kind === 'record')
+    expect(env.player.isRecording()).toBe(true)
+    env.player.play('tap')
+    expect(env.started).toHaveLength(1)
   })
 })
