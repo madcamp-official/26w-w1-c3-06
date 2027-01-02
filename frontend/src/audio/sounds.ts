@@ -42,6 +42,11 @@ export const sounds = {
   slateIn: { file: 'slate_swish.wav', volume: 0.45 },
   slateClap: { file: 'slate_clap.wav', volume: 0.8 },
   slateOut: { file: 'slate_swish.wav', volume: 0.35 },
+
+  curtainDrop: { file: 'curtain_drop.wav', volume: 0.4 },
+  curtainClose: { file: 'curtain_close.wav', volume: 0.55 },
+  curtainMeet: { file: 'curtain_meet.wav', volume: 0.4 },
+  curtainOpen: { file: 'curtain_open.wav', volume: 0.5 },
 } as const satisfies Record<string, SoundSpec>
 
 export type SoundName = keyof typeof sounds

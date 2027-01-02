@@ -37,6 +37,13 @@ export const slateTransitionCues: readonly SoundCue[] = [
   cue(660, 'slateOut', 1.15),
 ]
 
+export const curtainTransitionCues: readonly SoundCue[] = [
+  cue(0, 'curtainDrop', 1),
+  cue(450, 'curtainClose', 1),
+  cue(820, 'curtainMeet', 1),
+  cue(1040, 'curtainOpen', 1),
+]
+
 function cue(at: number, sound: SoundName, rate = 1): SoundCue {
   return { at, sound, rate }
 }
@@ -85,7 +92,7 @@ export function phaseCues(stage: AudioStage): readonly SoundCue[] {
     case 'review':
       return [cue(0, 'review')]
     case 'result':
-      return [cue(350, 'result')]
+      return [cue(500, 'result')]
     case 'winner':
       return [
         cue(0, 'fanfare', 1),
