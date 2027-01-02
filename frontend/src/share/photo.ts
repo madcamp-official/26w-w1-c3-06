@@ -1,6 +1,6 @@
 import { emotionIcon } from '../game/emotions'
 import type { GameRecord, Scene } from '../game/machine'
-import { sceneScore, standings, type ActorResult } from '../game/results'
+import { podium, sceneScore, type ActorResult } from '../game/results'
 import { openVideo } from '../media/source'
 
 // Figma: 공유 사진 (77:5025, 77:5593). An Instagram story, 1080 x 1920.
@@ -86,6 +86,15 @@ interface Frame {
   badge: { x: number; y: number; radius: number }
 }
 
+function drawCover(context: Context, image: HTMLCanvasElement | null, icon: HTMLImageElement, w: number, h: number) {
+  context.fillStyle = '#bfacf2'
+  context.fillRect(0, 0, w, h)
+  if (image) {
+    const scale = Math.max(w / image.width, h / image.height)
+    context.drawImage(image, (w - image.width * scale) / 2, (h - image.height * scale) / 2, image.width * scale, image.height * scale)
+  } else context.drawImage(icon, w / 2 - 90, h / 2 - 120, 180, 180)
+}
+
 /** The score and the badge bite into the lower edge of the photo, with a white rim. */
 function drawPhoto(target: Context, image: HTMLCanvasElement | null, icon: HTMLImageElement, frame: Frame) {
   const { w, h, border, score, badge } = frame
@@ -98,12 +107,7 @@ function drawPhoto(target: Context, image: HTMLCanvasElement | null, icon: HTMLI
   context.beginPath()
   context.roundRect(border, border, w - border * 2, h - border * 2, 12)
   context.clip()
-  context.fillStyle = '#bfacf2'
-  context.fillRect(0, 0, w, h)
-  if (image) {
-    const scale = Math.max(w / image.width, h / image.height)
-    context.drawImage(image, (w - image.width * scale) / 2, (h - image.height * scale) / 2, image.width * scale, image.height * scale)
-  } else context.drawImage(icon, w / 2 - 90, h / 2 - 120, 180, 180)
+  drawCover(context, image, icon, w, h)
   context.restore()
 
   fit(context, score.text, score.size, score.maxWidth)
@@ -124,7 +128,7 @@ function drawPhoto(target: Context, image: HTMLCanvasElement | null, icon: HTMLI
   target.drawImage(element, frame.x, frame.y)
 }
 
-function drawScore(context: Context, { x, y, score }: Frame, color: string, depth: number) {
+function drawScore(context: Context, { x, y, score }: Pick<Frame, 'x' | 'y' | 'score'>, color: string, depth: number) {
   fit(context, score.text, score.size, score.maxWidth)
   for (let step = depth * 2; step >= 0; step--) {
     context.fillStyle = step > depth ? night : step ? color : 'white'
@@ -147,7 +151,7 @@ const ribbons = {
   },
 }
 
-function drawRibbon(context: Context, kind: keyof typeof ribbons, name: string) {
+function drawRibbon(context: Context, kind: keyof typeof ribbons, text: string) {
   const ribbon = ribbons[kind]
   const paint = (color: string, paths: readonly string[]) => {
     context.fillStyle = color
@@ -157,7 +161,6 @@ function drawRibbon(context: Context, kind: keyof typeof ribbons, name: string) 
   paint(ribbon.fold, ribbon.folds)
   paint(ribbon.face, [ribbon.front])
 
-  const text = `${name} 배우`
   context.save()
   context.fillStyle = ribbon.ink
   context.textBaseline = 'middle'
@@ -209,7 +212,7 @@ const toBlob = (element: HTMLCanvasElement) => new Promise<Blob>((resolve, rejec
 })
 
 async function prepare(record: GameRecord) {
-  const letters = `${record.line}${record.actors.map(actor => actor.name).join('')}${record.scenes.map(scene => scene.emotion.name).join('')}“”0123456789위점 배우누가될상인`
+  const letters = `${record.line}${record.actors.map(actor => actor.name).join('')}${record.scenes.map(scene => scene.emotion.name).join('')}“”0123456789위점 배우누가될상인공동`
   const [stage, curtain] = await Promise.all([
     art('stage'), art('curtain'),
     ...[700, 900].map(weight => document.fonts.load(`${weight} 80px ${family}`, letters).catch(() => undefined)),
@@ -244,29 +247,12 @@ export async function actorPhoto(record: GameRecord, result: ActorResult): Promi
     context.fillText(scene.emotion.name, x, frame.y + 588)
     context.restore()
   }
-  drawRibbon(context, 'actor', result.actor.name)
+  drawRibbon(context, 'actor', `${result.actor.name} 배우`)
   drawFooter(context, record.line)
   return toBlob(element)
 }
 
-export async function winnerPhoto(record: GameRecord): Promise<Blob> {
-  const [winner, ...others] = standings(record)
-  const { element, context, curtain } = await prepare(record)
-  const [image, icon, first, second, badge] = await Promise.all([
-    grabFrame(winner.item.best), loadImage(emotionIcon(winner.item.best.emotion)), art('winner-title-1'), art('winner-title-2'), art('winner-badge'),
-  ])
-  const frame: Frame = {
-    x: 130, y: 560, w: 820, h: 760, border: 14,
-    score: { text: String(winner.item.total), x: 62, baseline: 868, size: 268, maxWidth: 512 },
-    badge: { x: 702, y: 759, radius: 112 },
-  }
-  drawPhoto(context, image, icon, frame)
-  curtain()
-  for (const layer of [first, second]) context.drawImage(layer, 0, 0, width, height)
-  drawScore(context, frame, '#ffb81c', 13)
-  context.drawImage(badge, 0, 0, width, height)
-  drawRibbon(context, 'winner', winner.item.actor.name)
-
+function drawOthers(context: Context, others: ReturnType<typeof podium>['others']) {
   const chip = { w: 260, h: 76, gap: 20 }
   const left = (width - others.length * chip.w - (others.length - 1) * chip.gap) / 2
   others.forEach(({ item, place }, index) => {
@@ -290,6 +276,84 @@ export async function winnerPhoto(record: GameRecord): Promise<Blob> {
     context.fillText(total, start + nameWidth + 12, 1509)
     context.textBaseline = 'alphabetic'
   })
+}
+
+interface Card { x: number; y: number; w: number; h: number; photo: number; nameSize: number }
+
+/** Two or three tall cards side by side, or four in two rows. */
+export function jointCards(count: number): Card[] {
+  const four = count === 4
+  const columns = four ? 2 : count
+  const gap = 20
+  const w = (820 - gap * (columns - 1)) / columns
+  const h = four ? 320 : 568
+  return Array.from({ length: count }, (_, index) => ({
+    x: 130 + index % columns * (w + gap), y: 632 + Math.floor(index / columns) * (h + gap),
+    w, h, photo: four ? 242 : 476, nameSize: four ? 40 : 48,
+  }))
+}
+
+async function jointPhoto(record: GameRecord, { winners, others }: ReturnType<typeof podium>): Promise<Blob> {
+  const { element, context, curtain } = await prepare(record)
+  const [first, second, ...photos] = await Promise.all([
+    art('winner-title-1'), art('winner-title-2'),
+    ...winners.map(async ({ best }) => ({ image: await grabFrame(best), icon: await loadImage(emotionIcon(best.emotion)) })),
+  ]) as [HTMLImageElement, HTMLImageElement, ...{ image: HTMLCanvasElement | null; icon: HTMLImageElement }[]]
+
+  jointCards(winners.length).forEach(({ x, y, w, h, photo, nameSize }, index) => {
+    const name = winners[index].actor.name
+    context.fillStyle = 'white'
+    context.beginPath()
+    context.roundRect(x, y, w, h, 20)
+    context.fill()
+    context.save()
+    context.beginPath()
+    context.roundRect(x + 12, y + 12, w - 24, photo, 12)
+    context.clip()
+    context.translate(x + 12, y + 12)
+    drawCover(context, photos[index].image, photos[index].icon, w - 24, photo)
+    context.restore()
+    context.save()
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    context.fillStyle = night
+    fit(context, name, nameSize, w - 32)
+    context.fillText(name, x + w / 2, y + 12 + photo + (h - photo - 12) / 2)
+    context.restore()
+  })
+  curtain()
+  for (const layer of [first, second]) context.drawImage(layer, 0, 0, width, height)
+
+  const score = { text: String(winners[0].total), x: 0, baseline: winners.length === 4 ? 1514 : 1424, size: 268, maxWidth: 560 }
+  fit(context, score.text, score.size, score.maxWidth)
+  const left = (width - context.measureText(score.text).width) / 2
+  drawScore(context, { x: left, y: 0, score }, '#ffb81c', 13)
+  drawRibbon(context, 'winner', '공동 1위')
+  drawOthers(context, others)
+  drawFooter(context, record.line)
+  return toBlob(element)
+}
+
+export async function winnerPhoto(record: GameRecord): Promise<Blob> {
+  const places = podium(record)
+  if (places.winners.length > 1) return jointPhoto(record, places)
+  const { winners: [winner], others } = places
+  const { element, context, curtain } = await prepare(record)
+  const [image, icon, first, second, badge] = await Promise.all([
+    grabFrame(winner.best), loadImage(emotionIcon(winner.best.emotion)), art('winner-title-1'), art('winner-title-2'), art('winner-badge'),
+  ])
+  const frame: Frame = {
+    x: 130, y: 560, w: 820, h: 760, border: 14,
+    score: { text: String(winner.total), x: 62, baseline: 868, size: 268, maxWidth: 512 },
+    badge: { x: 702, y: 759, radius: 112 },
+  }
+  drawPhoto(context, image, icon, frame)
+  curtain()
+  for (const layer of [first, second]) context.drawImage(layer, 0, 0, width, height)
+  drawScore(context, frame, '#ffb81c', 13)
+  context.drawImage(badge, 0, 0, width, height)
+  drawRibbon(context, 'winner', `${winner.actor.name} 배우`)
+  drawOthers(context, others)
   drawFooter(context, record.line)
   return toBlob(element)
 }
