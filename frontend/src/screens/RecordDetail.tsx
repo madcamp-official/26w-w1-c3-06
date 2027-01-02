@@ -55,7 +55,7 @@ export function RecordDetail({ repository }: { repository: RecordRepository }) {
             <p>{date.format(record.completedAt)} · {record.actors.map(actor => actor.name).join(', ')}</p>
           </div>
           <div className={styles.actions}>
-            <Button size="compact" tone="raised" onClick={() => navigate({ pathname: '/leaderboard', search })}>목록으로</Button>
+            <Button size="compact" tone="raised" data-sound="back" onClick={() => navigate({ pathname: '/leaderboard', search })}>목록으로</Button>
             <Button size="compact" tone="raised" onClick={() => setConfirm(true)}>삭제</Button>
           </div>
         </header>

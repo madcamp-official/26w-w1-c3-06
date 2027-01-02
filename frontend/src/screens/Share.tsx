@@ -176,7 +176,7 @@ export function LinkShare({ record, back, share }: ShareProps) {
             <h2 role="status">링크를 만들었습니다</h2>
             <div><QrCode text={address} label="게임 기록으로 연결되는 QR 코드" /></div>
             <input ref={setField} readOnly value={address.replace(/^https?:\/\//, '')} aria-label="링크 주소" onFocus={event => event.currentTarget.select()} />
-            <Button tone="violet" onClick={() => {
+            <Button tone="violet" data-sound="none" onClick={() => {
               void copy(address, field).then(done => {
                 audio.play(done ? 'success' : 'fail')
                 setNotice(done ? '링크를 복사했습니다' : '주소를 직접 복사해 주세요')
