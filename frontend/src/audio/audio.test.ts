@@ -11,6 +11,7 @@ import {
   type GainNodeLike,
 } from './player'
 import { MASTER_VOLUME, sounds, uniqueSoundFiles } from './sounds'
+import { scheduleCues } from './useAudio'
 
 interface StartedPlayback {
   file: string
@@ -331,5 +332,32 @@ describe('createAudioPlayer', () => {
     await failingFetch.flush()
     expect(() => failingFetch.player.play('tap')).not.toThrow()
     expect(failingFetch.started).toHaveLength(0)
+  })
+})
+
+describe('scheduleCues', () => {
+  it('cancels mount-1 cues cleanly under StrictMode double invocation so each cue plays once', async () => {
+    vi.useFakeTimers()
+    const env = createFakeAudioEnv()
+    env.player.unlock()
+    await env.flush()
+
+    const cues = phaseCues({ kind: 'winner' })
+    const playedScreens = new Set<string>()
+    const cancelFirstMount = scheduleCues(cues, env.player, () => playedScreens.add('winner'))
+    cancelFirstMount()
+    expect(playedScreens.has('winner')).toBe(false)
+
+    const cancelSecondMount = scheduleCues(cues, env.player, () => playedScreens.add('winner'))
+    vi.advanceTimersByTime(500)
+    expect(playedScreens.has('winner')).toBe(true)
+    expect(env.started.map(item => [item.file, item.rate])).toEqual([
+      [sounds.fanfare.file, 1],
+      [sounds.fanfare.file, 1.26],
+      [sounds.fanfare.file, 1.498],
+      [sounds.fanfare.file, 2],
+      [sounds.fanfareSparkle.file, 1],
+    ])
+    cancelSecondMount()
   })
 })
