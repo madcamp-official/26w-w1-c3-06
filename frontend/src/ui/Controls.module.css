@@ -23,7 +23,7 @@
 .violet { --button-face: var(--violet); --button-edge: #35108a; --button-ink: white; }
 .raised { --button-face: var(--raised); --button-edge: #2a0c70; --button-ink: white; }
 .light { --button-face: var(--lilac); --button-edge: var(--lilac-deep); }
-.large { font-size: 38.4px; min-height: 94px; padding: 20px 57.6px; border-radius: 14.4px; }
+.large { font-family: var(--display-font); font-size: 38.4px; min-height: 94px; padding: 20px 57.6px; border-radius: 14.4px; }
 .compact { font-size: 20px; min-height: 56px; }
 .normal { min-height: 64px; }
 

@@ -1,5 +1,5 @@
 .scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: 40px 56px 56px; color: white; scrollbar-width: thin; scrollbar-color: #bca5f3 transparent; }
-.scroll > h1 { margin-bottom: 20px; font-size: 40px; font-weight: 950; }
+.scroll > h1 { font-family: var(--display-font); margin-bottom: 20px; font-size: 40px; font-weight: 950; }
 .saveNotice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 20px; padding: 14px 24px; border-radius: 12px; background: #ffffff24; font-size: 20px; font-weight: 700; word-break: keep-all; }
 .saveNotice:empty { display: none; }
 .scroll footer { margin-top: 28px; display: grid; justify-items: center; }
@@ -7,11 +7,11 @@
 .card header, .actor, .total { display: flex; align-items: center; }
 .card header { justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .actor { gap: 16px; min-width: 0; }
-.actor h2 { font-size: 40px; line-height: 1.1; font-weight: 950; overflow-wrap: anywhere; }
+.actor h2 { font-family: var(--display-font); font-size: 40px; line-height: 1.1; font-weight: 950; overflow-wrap: anywhere; }
 .avatar { width: 72px; height: 72px; flex: 0 0 auto; border-radius: 50%; overflow: hidden; }
 .total { gap: 14px; white-space: nowrap; }
 .total span { font-size: 18px; color: var(--muted); }
-.total strong { color: var(--violet); font-size: 40px; font-weight: 950; }
+.total strong { font-family: var(--display-font); color: var(--violet); font-size: 40px; font-weight: 950; }
 .scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; }
 .scene { display: grid; align-items: center; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; min-height: 132px; }
 .clip { height: 132px; overflow: hidden; border-radius: 12px; }
@@ -21,7 +21,7 @@
 .feedback { display: grid; gap: 8px; }
 .feedback > div { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .feedback h3 { font-size: 20px; line-height: 1.16; font-weight: 900; word-break: keep-all; overflow-wrap: anywhere; }
-.feedback strong { font-size: 28px; font-weight: 950; }
+.feedback strong { font-family: var(--display-font); font-size: 28px; font-weight: 950; }
 .feedback strong[data-failed='true'] { color: var(--muted); font-size: 20px; }
 .feedback p { padding-left: 40px; font-size: 18px; line-height: 1.4; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
 .clip:focus-within { outline: 3px solid var(--violet); outline-offset: 3px; }

@@ -67,10 +67,11 @@ export function RoundScreen({ game, stream, status, seconds, remaining, reconnec
   const order = orderForRound(actors, round)
   const header = <RoundHeader line={draw.line} emotions={draw.emotions} round={round} />
   if (phase.kind === 'intro') {
+    const emotionFontSize = emotion.name.length <= 5 ? 150 : emotion.name.length <= 9 ? 92 : 74
     return (
       <Stage title={`${round + 1}라운드 안내`} color={emotion.color} screen={`round-intro-${round + 1}`}>
         <p className={styles.roundLabel}>{round + 1}라운드</p>
-        <h1 className={styles.emotionName} style={{ '--emotion-font': emotion.name.length > 5 ? '92px' : '150px' } as CSSProperties}>{emotion.name}</h1>
+        <h1 className={styles.emotionName} style={{ '--emotion-font': `${emotionFontSize}px` } as CSSProperties}>{emotion.name}</h1>
         <p className={styles.introLine}>{draw.line}</p>
         <img className={styles.bigEmotion} src={emotionIcon(emotion)} alt="" />
         <p className={styles.first}>{round > 0 ? '이번에는 ' : ''}{actor.name}부터 시작합니다</p>

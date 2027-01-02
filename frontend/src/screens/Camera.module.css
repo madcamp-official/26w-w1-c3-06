@@ -1,4 +1,4 @@
-.title { position: absolute; left: 56px; top: 48px; font-size: 40px; font-weight: 900; }
+.title { font-family: var(--display-font); position: absolute; left: 56px; top: 48px; font-size: 40px; font-weight: 900; }
 .layout { position: absolute; inset: 144px 56px 88px; display: grid; grid-template-columns: 812px 328px; gap: 28px; align-items: start; }
 .preview { height: 600px; overflow: hidden; border-radius: 12px; }
 .blocked {

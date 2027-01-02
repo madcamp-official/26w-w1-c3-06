@@ -7,8 +7,8 @@ import { frameTime } from './timing'
 // Figma: 공유 사진 (77:5025, 77:5593). An Instagram story, 1080 x 1920.
 const width = 1080
 const height = 1920
-// The design uses SB Aggro. Register it with @font-face under this name to apply it here.
-const family = '"SB Aggro", "Noto Sans KR Variable", sans-serif'
+// Load the Paperlogy subsets for the actual photo text before drawing.
+const family = '"Paperlogy", "Pretendard Variable", sans-serif'
 const night = '#1e0a52'
 
 type Context = CanvasRenderingContext2D

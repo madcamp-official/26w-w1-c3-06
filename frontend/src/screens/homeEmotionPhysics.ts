@@ -6,12 +6,23 @@ const { Bodies, Body, Composite, Engine, Query, Sleeping, Vertices } = Matter
 const step = 1000 / 120
 const releaseWindow = 2000
 const edge = 256
+// Side walls continue above the screen so a disc thrown upward falls back in.
+const sky = 3000
+const maxThrow = 50
+const everything = 0xffffffff
+const buttonCategory = 2
 
 interface Sprite extends HomeFace {
   image: HTMLImageElement
   body?: Matter.Body
   lastRebound?: number
   rest?: { x: number; y: number; angle: number }
+}
+
+interface Grip {
+  body: Matter.Body
+  offset: { x: number; y: number }
+  pointer: { x: number; y: number }
 }
 
 function buttonBodies(buttons: DOMRect[]) {
@@ -40,7 +51,12 @@ function buttonBodies(buttons: DOMRect[]) {
       { x: left + 2, y: bottom },
     ]
     const { x, y } = Vertices.centre(outline)
-    const body = Bodies.fromVertices(x, y, [outline], { isStatic: true, friction: 0.04, frictionStatic: 0 })
+    const body = Bodies.fromVertices(x, y, [outline], {
+      isStatic: true,
+      friction: 0.04,
+      frictionStatic: 0,
+      collisionFilter: { category: buttonCategory },
+    })
     return { body, peak }
   })
 }
@@ -51,11 +67,15 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
     const image = new Image()
     image.src = emotionIcon(face.emotion)
     image.alt = ''
+    image.draggable = false
     image.className = spriteClass
     return { ...face, image }
   })
   const releaseInterval = releaseWindow / (sprites.length - 1)
   const engine = Engine.create({ enableSleeping: true, positionIterations: 10, velocityIterations: 8 })
+  const grips = new Map<number, Grip>()
+  // Held discs pass behind the buttons; on a phone the buttons would block the way up.
+  const passing = new Set<Matter.Body>()
   let boundaries: Matter.Body[] = []
   let obstacles: ReturnType<typeof buttonBodies> = []
   let buttonRects: DOMRect[] = []
@@ -129,12 +149,86 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
     draw()
   }
 
+  function isHeld(body: Matter.Body) {
+    return [...grips.values()].some(grip => grip.body === body)
+  }
+
+  function wakeAll() {
+    for (const { body } of sprites) if (body) Sleeping.set(body, false)
+    lastMotion = elapsed
+  }
+
+  function pull({ body, offset, pointer }: Grip) {
+    const radius = body.circleRadius ?? 0
+    const x = Math.min(width - radius, Math.max(radius, pointer.x + offset.x)) - body.position.x
+    const y = Math.min(height - radius, Math.max(radius, pointer.y + offset.y)) - body.position.y
+    const ratio = Math.min(0.5, maxThrow / Math.max(1, Math.hypot(x, y)))
+    Body.setVelocity(body, { x: x * ratio, y: y * ratio })
+  }
+
+  function onPointerDown(event: PointerEvent) {
+    const sprite = sprites.find(({ image }) => image === event.target)
+    if (!sprite?.body || event.button !== 0 || motion.matches || isHeld(sprite.body)) return
+    const { body, image } = sprite
+    const pointer = { x: event.clientX, y: event.clientY }
+    image.setPointerCapture(event.pointerId)
+    grips.set(event.pointerId, {
+      body,
+      pointer,
+      offset: { x: body.position.x - pointer.x, y: body.position.y - pointer.y },
+    })
+    passing.add(body)
+    body.collisionFilter.mask = everything & ~buttonCategory
+    wakeAll()
+    schedule()
+  }
+
+  function onPointerMove(event: PointerEvent) {
+    const grip = grips.get(event.pointerId)
+    if (grip) grip.pointer = { x: event.clientX, y: event.clientY }
+  }
+
+  // Fires after both pointerup and pointercancel.
+  function onPointerLost(event: PointerEvent) {
+    const grip = grips.get(event.pointerId)
+    if (!grip) return
+    wakeAll()
+    // A quick flick can end before the next frame, so aim once more.
+    pull(grip)
+    grips.delete(event.pointerId)
+    schedule()
+  }
+
+  // A hard shove can squeeze a disc through a wall, where it would fall forever.
+  function keepInside() {
+    for (const { body } of sprites) {
+      if (!body) continue
+      const { x, y } = body.position
+      if (x >= 0 && x <= width && y <= height && y >= -sky / 2) continue
+      const radius = body.circleRadius ?? 0
+      Body.setPosition(body, {
+        x: Math.min(width - radius, Math.max(radius, x)),
+        y: Math.min(height - radius, Math.max(-radius, y)),
+      })
+      Body.setVelocity(body, { x: 0, y: 0 })
+    }
+  }
+
+  function restoreButtonContact() {
+    const buttons = obstacles.map(({ body }) => body)
+    for (const body of passing) {
+      if (isHeld(body) || Query.collides(body, buttons).length > 0) continue
+      body.collisionFilter.mask = everything
+      passing.delete(body)
+    }
+  }
+
   function isMoving() {
-    return released < sprites.length || sprites.some(sprite => sprite.body && !sprite.body.isSleeping)
+    return grips.size > 0 || released < sprites.length || sprites.some(sprite => sprite.body && !sprite.body.isSleeping)
   }
 
   function settleQuietContacts() {
-    if (released < sprites.length) return
+    if (released < sprites.length || grips.size > 0) return
     for (const sprite of sprites) {
       const { body, rest } = sprite
       if (!body || body.isSleeping) continue
@@ -173,10 +267,17 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
         Body.setVelocity(body, { x: sprite.drift * 1.8, y: 0 })
         Body.setAngularVelocity(body, sprite.drift * 0.039)
       }
+      if (grips.size > 0) {
+        // Discs resting on a held one would otherwise sleep in mid-air when it moves away.
+        wakeAll()
+        for (const grip of grips.values()) pull(grip)
+      }
       Engine.update(engine, step)
+      keepInside()
+      restoreButtonContact()
       for (const sprite of sprites) {
         const { body, lastRebound } = sprite
-        if (!body || body.speed > 0.25) continue
+        if (!body || body.speed > 0.25 || passing.has(body)) continue
         const support = obstacles.find(({ body: button }) =>
           body.position.y < button.position.y && Query.collides(body, [button]).length > 0)
         if (!support) continue
@@ -210,8 +311,8 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
     for (const body of boundaries) Composite.remove(engine.world, body)
     const wall = { isStatic: true, friction: 0.36, restitution: 0.1 }
     boundaries = [
-      Bodies.rectangle(-edge / 2, (nextHeight - edge) / 2, edge, nextHeight + edge, wall),
-      Bodies.rectangle(nextWidth + edge / 2, (nextHeight - edge) / 2, edge, nextHeight + edge, wall),
+      Bodies.rectangle(-edge / 2, (nextHeight - sky) / 2, edge, nextHeight + sky, wall),
+      Bodies.rectangle(nextWidth + edge / 2, (nextHeight - sky) / 2, edge, nextHeight + sky, wall),
       Bodies.rectangle(nextWidth / 2, nextHeight + edge / 2, nextWidth + 2 * edge, edge, wall),
       ...buttonColliders,
     ]
@@ -250,6 +351,7 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
 
   function onMotionChange() {
     if (motion.matches) {
+      grips.clear()
       pause()
       parkSprites()
     } else {
@@ -265,6 +367,9 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
   const observer = new ResizeObserver(syncBounds)
   observer.observe(layer)
   observer.observe(actions)
+  layer.addEventListener('pointerdown', onPointerDown)
+  layer.addEventListener('pointermove', onPointerMove)
+  layer.addEventListener('lostpointercapture', onPointerLost)
   document.addEventListener('visibilitychange', onVisibilityChange)
   motion.addEventListener('change', onMotionChange)
   syncBounds()
@@ -272,6 +377,10 @@ export function startHomeEmotionPhysics(layer: HTMLElement, actions: HTMLElement
   return () => {
     pause()
     observer.disconnect()
+    grips.clear()
+    layer.removeEventListener('pointerdown', onPointerDown)
+    layer.removeEventListener('pointermove', onPointerMove)
+    layer.removeEventListener('lostpointercapture', onPointerLost)
     document.removeEventListener('visibilitychange', onVisibilityChange)
     motion.removeEventListener('change', onMotionChange)
     Composite.clear(engine.world, false)
