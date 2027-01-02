@@ -8,7 +8,7 @@ function luminance(hex: string): number {
     .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0)
 }
 
-it('keeps normal text above 4.5:1 contrast on all 58 Figma emotion colors', () => {
+it('keeps normal text above 4.5:1 contrast on all 62 emotion colors', () => {
   for (const { color, name } of emotions) {
     const foreground = luminance(stageInk(color))
     const background = luminance(color)
