@@ -416,7 +416,41 @@ describe('Share API: game links, shared videos, shared photos, limits, and log r
     expect(await listTempFiles(ctx.mediaDir)).toEqual([])
   })
 
-  it('rejects non-JPEG files, spoofed signatures, empty files, wrong fields, and files over 5 MiB', async () => {
+  it('publishes GIF87a and GIF89a with GIF storage paths and anonymous responses', async () => {
+    ctx = await createTestApp({ pool: db.pool, databaseUrl: db.databaseUrl })
+    const token = await registerDevice(ctx)
+    const game = makeCreateGameBody(2)
+    const headers = authHeaders(token)
+    expect((await ctx.request({ method: 'POST', url: '/api/games', headers, payload: game })).statusCode).toBe(201)
+
+    for (const signature of ['GIF87a', 'GIF89a']) {
+      const bytes = Buffer.from(`${signature}\x01\x00\x01\x00\x00\x00\x00;`, 'ascii')
+      const mp = buildMultipartPayload([
+        { name: 'photo', filename: 'photo.jpg', contentType: 'image/gif', content: bytes },
+      ])
+      const uploaded = await ctx.request({
+        method: 'POST',
+        url: `/api/games/${game.id}/photos`,
+        headers: { ...headers, 'content-type': mp.contentType },
+        payload: mp.body,
+      })
+      expect(uploaded.statusCode).toBe(201)
+      const shareToken = shareTokenResponseSchema.parse(uploaded.json()).token
+      const photo = await ctx.request({ method: 'GET', url: `/api/shared/photos/${shareToken}` })
+      expect(photo.statusCode).toBe(200)
+      expect(photo.headers['content-type']).toBe('image/gif')
+      expect(photo.headers['x-content-type-options']).toBe('nosniff')
+      expect(photo.rawPayload).toEqual(bytes)
+
+      const stored = await db.pool.query('SELECT photo_path, photo_mime FROM shared_photos WHERE token = $1', [shareToken])
+      expect(stored.rows[0]).toEqual({
+        photo_path: expect.stringMatching(/^games\/.+\/photos\/.+\.gif$/),
+        photo_mime: 'image/gif',
+      })
+    }
+  })
+
+  it('rejects unsupported types, spoofed signatures, empty files, wrong fields, and files over 5 MiB', async () => {
     ctx = await createTestApp({ pool: db.pool, databaseUrl: db.databaseUrl })
     const token = await registerDevice(ctx)
     const gameBody = makeCreateGameBody(2)
@@ -444,6 +478,12 @@ describe('Share API: game links, shared videos, shared photos, limits, and log r
       ]),
       buildMultipartPayload([
         { name: 'photo', filename: 'fake.jpg', contentType: 'image/jpeg', content: makeWebpPayload() },
+      ]),
+      buildMultipartPayload([
+        { name: 'photo', filename: 'fake.gif', contentType: 'image/gif', content: makeJpegPayload() },
+      ]),
+      buildMultipartPayload([
+        { name: 'photo', filename: 'fake.gif', contentType: 'image/gif', content: Buffer.from('GIF89') },
       ]),
     ]
     for (const mp of badTypePayloads) {
