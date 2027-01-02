@@ -21,6 +21,7 @@ import { registerHealthRoutes } from './routes/health.js'
 import { registerLeaderboardRoutes } from './routes/leaderboard.js'
 import { registerMediaRoutes } from './routes/media.js'
 import { registerPerformanceRoutes } from './routes/performances.js'
+import { registerShareRoutes } from './routes/share.js'
 import { redactShareTokenFromUrl } from './share.js'
 import {
   GEMINI_RETRY_DELAY_MS,
@@ -288,6 +289,7 @@ export function buildApp(options: BuildAppOptions): BuiltApp {
   registerPerformanceRoutes(app, ctx)
   registerMediaRoutes(app, ctx)
   registerLeaderboardRoutes(app, ctx)
+  registerShareRoutes(app, ctx)
 
   return { app, scoringQueue, storage }
 }
