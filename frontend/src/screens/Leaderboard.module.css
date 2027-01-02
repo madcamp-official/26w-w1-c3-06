@@ -1,11 +1,11 @@
 .header { position: absolute; top: 48px; left: 56px; right: 56px; display: flex; align-items: center; gap: 24px; }
-.header h1 { font-size: 40px; font-weight: 950; }
+.header h1 { font-family: var(--display-font); font-size: 40px; font-weight: 950; }
 .header > button { margin-left: auto; }
 .tabs { display: flex; gap: 4px; border-radius: 12px; padding: 6px; background: #ffffff25; }
 .tabs button { background: transparent; border: 0; border-radius: 8px; color: white; min-height: 44px; padding: 0 18px; font-size: 22px; font-weight: 900; }
 .tabs button[aria-pressed='true'] { background: white; color: var(--night); }
 .empty { position: absolute; top: 220px; width: 100%; display: grid; justify-items: center; text-align: center; }
-.empty h2 { margin-top: 31px; font-size: 40px; font-weight: 950; }
+.empty h2 { font-family: var(--display-font); margin-top: 31px; font-size: 40px; font-weight: 950; }
 .empty p { color: var(--on-stage-muted); font-size: 18px; margin: 4px 0 28px; }
 .content { position: absolute; inset: 168px 56px 0; display: grid; grid-template-columns: 568px 560px; gap: 40px; }
 .podium { display: grid; grid-template-columns: 180px 192px 180px; align-items: end; column-gap: 8px; }
@@ -24,10 +24,10 @@ a.podiumEntry:hover, a.row:hover { filter: brightness(1.1); }
 .podiumVideo > img { width: 138px; height: 138px; }
 .podiumMeta { padding: 24px 10px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
 .podiumMeta > img { width: auto; height: 84px; object-fit: contain; margin-bottom: 9px; }
-.podiumMeta strong { font-size: 28px; font-weight: 950; line-height: 1.15; overflow-wrap: anywhere; }
-.podiumMeta b { font-size: 50px; font-weight: 950; line-height: 1.17; }
+.podiumMeta strong { font-family: var(--display-font); font-size: 28px; font-weight: 950; line-height: 1.15; overflow-wrap: anywhere; }
+.podiumMeta b { font-family: var(--display-font); font-size: 46px; font-weight: 950; line-height: 1.17; white-space: nowrap; }
 .podiumMeta p, .podiumMeta time { font-size: 15px; line-height: 1.35; }
-.podiumMeta p { margin-top: 7px; overflow-wrap: anywhere; }
+.podiumMeta p { margin-top: 7px; word-break: keep-all; overflow-wrap: anywhere; }
 .podiumMeta time { white-space: nowrap; }
 .list { list-style: none; display: grid; align-content: start; gap: 16px; margin: 0; padding: 0 0 20px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--lilac-deep) var(--night); }
 .row { display: grid; grid-template-columns: 46px 82px minmax(0, 1fr) 82px; gap: 12px; align-items: center; min-height: 72px; padding: 12px 20px; background: #ffffff24; color: white; border-radius: 12px; text-decoration: none; font-size: 20px; }
