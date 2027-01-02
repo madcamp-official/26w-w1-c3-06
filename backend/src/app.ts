@@ -21,6 +21,7 @@ import { registerHealthRoutes } from './routes/health.js'
 import { registerLeaderboardRoutes } from './routes/leaderboard.js'
 import { registerMediaRoutes } from './routes/media.js'
 import { registerPerformanceRoutes } from './routes/performances.js'
+import { redactShareTokenFromUrl } from './share.js'
 import {
   GEMINI_RETRY_DELAY_MS,
   GEMINI_SAMPLE_DEADLINE_MS,
@@ -34,6 +35,8 @@ import type { Scorer } from './scoring/scorer.js'
 const LOG_REDACT_PATHS = [
   'req.headers.authorization',
   'req.headers["authorization"]',
+  'req.headers.referer',
+  'req.headers["referer"]',
   'req.headers["x-goog-api-key"]',
   '*.apiKey',
   '*.geminiApiKey',
@@ -89,7 +92,7 @@ function buildLoggerOption(
       req(request) {
         return {
           method: request.method,
-          url: redactMediaSignatureFromUrl(request.url),
+          url: redactShareTokenFromUrl(redactMediaSignatureFromUrl(request.url)),
           host: request.host,
           remoteAddress: request.ip,
           remotePort: request.socket?.remotePort,

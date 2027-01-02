@@ -110,6 +110,20 @@ export const playerDetailResponseSchema = playerSummaryResponseSchema.extend({
   performances: z.array(performanceResponseSchema),
 })
 
+export const shareTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+
+export const shareTokenResponseSchema = z.object({
+  token: shareTokenSchema,
+})
+
+export const sharedPerformanceResponseSchema = performanceResponseSchema.extend({
+  videoUrl: z.string().min(1).nullable(),
+})
+
+export const sharedPlayerDetailResponseSchema = playerSummaryResponseSchema.extend({
+  performances: z.array(sharedPerformanceResponseSchema),
+})
+
 const gameResponseBaseSchema = z.object({
   id: z.uuid(),
   status: gameStatusSchema,
@@ -133,6 +147,10 @@ export const createGameResponseSchema = gameResponseBaseSchema.extend({
 
 export const gameDetailResponseSchema = gameResponseBaseSchema.extend({
   players: z.array(playerDetailResponseSchema),
+})
+
+export const sharedGameDetailResponseSchema = gameResponseBaseSchema.extend({
+  players: z.array(sharedPlayerDetailResponseSchema),
 })
 
 export const rescoreResponseSchema = z.object({
@@ -207,6 +225,10 @@ export type PlayerSummaryResponse = z.infer<typeof playerSummaryResponseSchema>
 export type PlayerDetailResponse = z.infer<typeof playerDetailResponseSchema>
 export type CreateGameResponse = z.infer<typeof createGameResponseSchema>
 export type GameDetailResponse = z.infer<typeof gameDetailResponseSchema>
+export type ShareTokenResponse = z.infer<typeof shareTokenResponseSchema>
+export type SharedPerformanceResponse = z.infer<typeof sharedPerformanceResponseSchema>
+export type SharedPlayerDetailResponse = z.infer<typeof sharedPlayerDetailResponseSchema>
+export type SharedGameDetailResponse = z.infer<typeof sharedGameDetailResponseSchema>
 export type RescoreResponse = z.infer<typeof rescoreResponseSchema>
 export type SignedMediaUrlResponse = z.infer<typeof signedMediaUrlResponseSchema>
 export type LeaderboardQuery = z.infer<typeof leaderboardQuerySchema>

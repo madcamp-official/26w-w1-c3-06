@@ -2,9 +2,11 @@ import { AppError } from '../errors.js'
 
 export const MAX_VIDEO_BYTES = 10 * 1024 * 1024
 export const MAX_THUMBNAIL_BYTES = 1 * 1024 * 1024
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
 export type VideoMime = 'video/webm' | 'video/mp4'
 export type ThumbnailMime = 'image/jpeg' | 'image/webp'
+export type PhotoMime = 'image/jpeg'
 export type MediaMime = VideoMime | ThumbnailMime
 
 const WEBM_DOCTYPE = Buffer.from('webm', 'ascii')
@@ -98,6 +100,27 @@ export function validateThumbnailMedia(
       415,
       'UNSUPPORTED_MEDIA_TYPE',
       'Thumbnail file signature does not match declared media type',
+    )
+  }
+
+  return normalized
+}
+
+export function validatePhotoMedia(
+  declaredMime: string | undefined,
+  head: Buffer,
+): PhotoMime {
+  const normalized = normalizeMime(declaredMime)
+  if (normalized !== 'image/jpeg') {
+    throw new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported photo media type')
+  }
+
+  const detected = detectThumbnailSignature(head)
+  if (detected !== 'image/jpeg') {
+    throw new AppError(
+      415,
+      'UNSUPPORTED_MEDIA_TYPE',
+      'Photo file signature does not match declared media type',
     )
   }
 

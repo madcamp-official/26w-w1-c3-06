@@ -11,6 +11,8 @@ import {
   performanceResponseSchema,
   publicLeaderboardItemSchema,
   publicLeaderboardResponseSchema,
+  sharedGameDetailResponseSchema,
+  shareTokenResponseSchema,
 } from '../src/contracts.js'
 
 function makeValidGameRequest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -303,6 +305,55 @@ describe('Zod v4 contract schemas', () => {
     expect(
       createGameRequestSchema.safeParse(makeValidGameRequest({ consentVersion: '📜'.repeat(33) }))
         .success,
+    ).toBe(false)
+  })
+
+  it('validates share token and shared game detail schemas', () => {
+    const validToken = 'aB3_cD4-eF5gH6iJ7kL8mN9oP0qR1sT2uV3wX4yZ5ab'
+    expect(shareTokenResponseSchema.safeParse({ token: validToken }).success).toBe(true)
+    expect(shareTokenResponseSchema.safeParse({ token: 'too-short' }).success).toBe(false)
+
+    const validSharedGame = {
+      id: randomUUID(),
+      status: 'completed',
+      line: '대사',
+      emotions: ['분노', '기쁨', '슬픔', '놀람'],
+      scorer: 'mock',
+      consentVersion: 'v1',
+      consentedAt: '2026-04-16T06:20:00.000Z',
+      createdAt: '2026-04-16T06:20:00.000Z',
+      completedAt: '2026-04-16T06:25:00.000Z',
+      players: [
+        {
+          id: randomUUID(),
+          position: 0,
+          name: '수빈',
+          totalScore: 87,
+          finalRank: 1,
+          performances: [
+            {
+              ...makeValidPerformance(),
+              videoUrl: `/api/shared/games/${validToken}/performances/${randomUUID()}/video`,
+            },
+            {
+              ...makeValidPerformance({ hasVideo: false }),
+              videoUrl: null,
+            },
+          ],
+        },
+      ],
+    }
+    expect(sharedGameDetailResponseSchema.safeParse(validSharedGame).success).toBe(true)
+    expect(
+      sharedGameDetailResponseSchema.safeParse({
+        ...validSharedGame,
+        players: [
+          {
+            ...validSharedGame.players[0]!,
+            performances: [{ ...makeValidPerformance(), videoUrl: '' }],
+          },
+        ],
+      }).success,
     ).toBe(false)
   })
 })
