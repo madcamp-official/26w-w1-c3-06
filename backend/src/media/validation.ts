@@ -6,20 +6,23 @@ export const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
 export type VideoMime = 'video/webm' | 'video/mp4'
 export type ThumbnailMime = 'image/jpeg' | 'image/webp'
-export type PhotoMime = 'image/jpeg'
-export type MediaMime = VideoMime | ThumbnailMime
+export type PhotoMime = 'image/jpeg' | 'image/gif'
+export type MediaMime = VideoMime | ThumbnailMime | PhotoMime
 
 const WEBM_DOCTYPE = Buffer.from('webm', 'ascii')
 const FTYP_MAGIC = Buffer.from('ftyp', 'ascii')
 const RIFF_MAGIC = Buffer.from('RIFF', 'ascii')
 const WEBP_MAGIC = Buffer.from('WEBP', 'ascii')
+const GIF87A_MAGIC = Buffer.from('GIF87a', 'ascii')
+const GIF89A_MAGIC = Buffer.from('GIF89a', 'ascii')
 
-const MIME_EXTENSIONS: Record<MediaMime, 'webm' | 'mp4' | 'jpg' | 'webp'> = {
+const MIME_EXTENSIONS = {
   'video/webm': 'webm',
   'video/mp4': 'mp4',
   'image/jpeg': 'jpg',
   'image/webp': 'webp',
-}
+  'image/gif': 'gif',
+} as const satisfies Record<MediaMime, string>
 
 export function normalizeMime(raw: string | undefined): string | null {
   if (!raw) {
@@ -111,12 +114,15 @@ export function validatePhotoMedia(
   head: Buffer,
 ): PhotoMime {
   const normalized = normalizeMime(declaredMime)
-  if (normalized !== 'image/jpeg') {
+  if (normalized !== 'image/jpeg' && normalized !== 'image/gif') {
     throw new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported photo media type')
   }
 
-  const detected = detectThumbnailSignature(head)
-  if (detected !== 'image/jpeg') {
+  const gifHeader = head.subarray(0, 6)
+  const matches = normalized === 'image/gif'
+    ? gifHeader.equals(GIF87A_MAGIC) || gifHeader.equals(GIF89A_MAGIC)
+    : detectThumbnailSignature(head) === 'image/jpeg'
+  if (!matches) {
     throw new AppError(
       415,
       'UNSUPPORTED_MEDIA_TYPE',
@@ -127,6 +133,6 @@ export function validatePhotoMedia(
   return normalized
 }
 
-export function extensionForMime(mime: MediaMime): 'webm' | 'mp4' | 'jpg' | 'webp' {
+export function extensionForMime(mime: MediaMime) {
   return MIME_EXTENSIONS[mime]
 }
