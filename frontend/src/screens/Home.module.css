@@ -15,16 +15,16 @@
 .agreement input:checked { background: var(--violet); border-color: var(--violet); }
 .agreement input:checked::after { content: '✓'; display: grid; place-items: center; color: white; line-height: 25px; }
 .dialogActions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
-.form { display: grid; gap: 28px; }
+.form { --setup-gap: 28px; display: grid; }
 .form .dialogActions { margin-top: 0; }
 .count, .count > div { display: flex; align-items: center; }
 .count { justify-content: space-between; font-size: 20px; }
 .count > div { gap: 24px; font-size: 24px; }
 .count button { width: 50px; min-height: 46px; padding: 0; font-size: 27px; }
-.nameNote { margin-top: -6px; color: var(--muted); font-size: 16px; }
-.nameNote:empty { display: none; }
-.names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.nameNote { display: flex; align-items: center; min-block-size: var(--setup-gap); color: var(--muted); font-size: 16px; line-height: 1.4; }
+.names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-block-start: var(--setup-gap); }
 .names label { display: grid; gap: 6px; font-size: 16px; font-weight: 750; }
+.reserved { visibility: hidden; }
 .names input { width: 100%; min-width: 0; padding: 10px 14px; min-height: 54px; border: 2px solid #8976b3; background: var(--input); border-radius: 10px; color: var(--night); font-size: 19px; font-weight: 750; }
 .names input:focus { border-color: var(--violet); background: white; }
 @media (forced-colors: none) {
@@ -34,7 +34,7 @@
   .terms { grid-template-columns: auto 1fr; gap: 10px; }
   .terms dt, .terms dd, .agreement { font-size: 16px; }
   .agreement { gap: 8px; word-break: keep-all; }
-  .form { gap: 18px; }
+  .form { --setup-gap: 18px; }
   .count > div { gap: 10px; font-size: 19px; }
   .names { gap: 12px; }
   .names input { font-size: 16px; padding: 8px; min-height: 44px; }

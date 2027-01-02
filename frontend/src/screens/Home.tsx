@@ -40,7 +40,7 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
   const [names, setNames] = useState(() => Array.from({ length: 4 }, (_, i) => initialActors?.[i]?.name ?? ''))
   const valid = names.slice(0, count).every(name => name.trim())
   const finalNames = distinctNames(names.slice(0, count))
-  const numbered = finalNames.filter((name, index) => names[index].trim() && name !== names[index].trim())
+  const hasDuplicateNames = finalNames.some((name, index) => names[index].trim() && name !== names[index].trim())
 
   function start() {
     setChecked(false)
@@ -110,12 +110,12 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
             </div>
           </div>
           <div className={styles.names}>
-            {names.slice(0, count).map((name, index) => (
-              <label key={index}>
+            {names.map((name, index) => (
+              <label key={index} className={index < count ? undefined : styles.reserved}>
                 배우 {index + 1}
-                <input value={name} required maxLength={16} autoComplete="off"
+                <input value={name} required disabled={index >= count} maxLength={16} autoComplete="off"
                   data-initial-focus={index === 0 ? '' : undefined}
-                  enterKeyHint={index < count - 1 ? 'next' : 'done'}
+                  enterKeyHint={index === count - 1 ? 'done' : 'next'}
                   onKeyDown={event => handleNameKey(event, index)}
                   onChange={event => {
                     const updated = event.currentTarget.value
@@ -124,7 +124,9 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
               </label>
             ))}
           </div>
-          <p className={styles.nameNote} role="status">{numbered.length > 0 && `같은 이름은 ${numbered.join(', ')}처럼 구분합니다`}</p>
+          <p className={styles.nameNote} role="status">
+            <span className={hasDuplicateNames ? undefined : styles.reserved}>같은 이름에는 번호를 붙입니다.</span>
+          </p>
           <div className={styles.dialogActions}>
             <Button tone="light" data-sound="back" onClick={closeSetup}>취소</Button>
             <Button tone="violet" type="submit" data-sound="go" disabled={!valid}>시작</Button>
