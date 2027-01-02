@@ -4,11 +4,13 @@ import { actorResults } from '../game/results'
 import { actorPhoto, winnerPhoto } from './photo'
 
 // Photos of the current game only, so that going back does not draw them again.
-let cache: { gameId: string; photos: Map<string, Promise<Blob>> } | undefined
+let cache: { version: string; photos: Map<string, Promise<Blob>> } | undefined
 
 /** Pass an actor ID for a personal photo, or null for the winner. */
 function photoOf(record: GameRecord, actorId: string | null): Promise<Blob> {
-  if (cache?.gameId !== record.id) cache = { gameId: record.id, photos: new Map() }
+  // A late score changes the photos of the same game.
+  const version = [record.id, ...record.scenes.map(scene => scene.rating?.score)].join()
+  if (cache?.version !== version) cache = { version, photos: new Map() }
   const { photos } = cache
   const key = actorId ?? 'winner'
   let photo = photos.get(key)

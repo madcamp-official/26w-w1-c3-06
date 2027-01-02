@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { emotionIcon, type Emotion } from '../game/emotions'
 import { currentActor, duration, orderForRound, roundScenes, type Actor, type Game } from '../game/machine'
-import { rank, sceneScore } from '../game/results'
+import { rank, sceneScore, scoreLabel } from '../game/results'
 import type { CameraStatus } from '../media/useCamera'
 import { Button } from '../ui/Controls'
 import { NumberArt, Stage, stageInk } from '../ui/Stage'
@@ -140,16 +140,16 @@ export function RoundScreen({ game, stream, status, seconds, remaining, reconnec
         {actors.map((player) => {
           const scene = scenes.find(candidate => candidate.actorId === player.id)
           const place = ranks.find(entry => entry.item === scene)?.place
-          const light = reviewing ? place === 1 : !scene?.rating
+          const light = reviewing ? place === 1 && !scene?.rating?.failed : !scene?.rating
           return (
             <article key={player.id} className={styles.reviewCard} data-light={light}
               style={place ? { '--place': place } as CSSProperties : undefined}>
               <div className={styles.reviewVideo}><SceneVideo label={`${player.name}의 ${emotion.name} 연기`} scene={scene} play={reviewing} /></div>
               <div className={styles.reviewMeta}>
                 <strong>{player.name}</strong>
-                <span>{reviewing ? `${place}위` : scene?.rating ? '완료' : '채점 중'}</span>
+                <span>{reviewing ? scene?.rating?.failed ? '' : `${place}위` : scene?.rating ? '완료' : '채점 중'}</span>
               </div>
-              {reviewing && <p className={styles.score}>{scene ? sceneScore(scene) : 0}점</p>}
+              {reviewing && <p className={styles.score} data-failed={scene?.rating?.failed}>{scene ? scoreLabel(scene) : '0점'}</p>}
             </article>
           )
         })}

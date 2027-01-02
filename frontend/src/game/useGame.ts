@@ -2,7 +2,8 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { recordScene } from '../media/recording'
 import { type RecordRepository, saveOnce } from '../services/records'
 import { rateScene, type ScoringService } from '../services/scoring'
-import { createGame, currentActor, deadline, gameReducer, pendingRecord, type Actor } from './machine'
+import { finishGame } from './finish'
+import { createGame, currentActor, deadline, gameReducer, type Actor } from './machine'
 
 export function useGame(
   id: string,
@@ -94,16 +95,19 @@ export function useGame(
     if (phase.kind === 'scoring') dispatch({ type: 'tick', now: performance.now(), wallTime: Date.now() })
   }, [phase.kind, scenes])
 
+  const latest = useRef(game)
+  useEffect(() => { latest.current = game }, [game])
+
+  // Runs once per attempt: score what is missing, then save. Leaving the screen does not stop it.
   useEffect(() => {
-    const record = pendingRecord(game)
-    if (!record) return
+    if (phase.kind !== 'result' || phase.save !== 'pending') return
     let active = true
-    void save(record).then(
-      () => { if (active) dispatch({ type: 'saved', ok: true }) },
+    void finishGame(latest.current, scoring, save, rated => { if (active) dispatch(rated) }).then(
+      ok => { if (active) dispatch({ type: 'saved', ok }) },
       () => { if (active) dispatch({ type: 'saved', ok: false }) },
     )
     return () => { active = false }
-  }, [game, save])
+  }, [phase, save, scoring])
 
   const remaining = end === null ? 0 : Math.max(0, end - Math.max(now, 'since' in phase ? phase.since : now))
   return { game, dispatch, skipTake, unreachable, remaining, seconds: Math.max(1, Math.ceil(remaining / 1000)) }

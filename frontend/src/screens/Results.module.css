@@ -1,5 +1,7 @@
 .scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: 40px 56px 56px; color: white; scrollbar-width: thin; scrollbar-color: #bca5f3 transparent; }
 .scroll > h1 { margin-bottom: 20px; font-size: 40px; font-weight: 950; }
+.saveNotice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 20px; padding: 14px 24px; border-radius: 12px; background: #ffffff24; font-size: 20px; font-weight: 700; word-break: keep-all; }
+.saveNotice:empty { display: none; }
 .scroll footer { margin-top: 28px; display: grid; justify-items: center; }
 .card { padding: 24px 32px; margin-bottom: 24px; border-radius: 20px; background: white; color: var(--night); }
 .card header, .actor, .total { display: flex; align-items: center; }
@@ -20,6 +22,7 @@
 .feedback > div { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .feedback h3 { font-size: 20px; line-height: 1.16; font-weight: 900; word-break: keep-all; overflow-wrap: anywhere; }
 .feedback strong { font-size: 28px; font-weight: 950; }
+.feedback strong[data-failed='true'] { color: var(--muted); font-size: 20px; }
 .feedback p { padding-left: 40px; font-size: 18px; line-height: 1.4; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
 .clip:focus-within { outline: 3px solid var(--violet); outline-offset: 3px; }
 /* Scroll across the whole window height while the heading keeps its place on the canvas. */

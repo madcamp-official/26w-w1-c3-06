@@ -114,7 +114,7 @@ function Play({ session, again, home, stream, status, connect, stop }: GameSessi
     if (destination === shareActorPath) return <ActorShare record={record} back={back} share={services.share} />
     if (destination === shareWinnerPath) return <WinnerShare record={record} back={back} share={services.share} />
     if (destination === shareLinkPath) return <LinkShare record={record} back={back} share={services.share} />
-    return <Results record={record} saveFailed={phase.save === 'failed'} next={() => go(winnerPath)} />
+    return <Results record={record} save={phase.save} retry={() => dispatch({ type: 'retrySave' })} next={() => go(winnerPath)} />
   }
   return null
 }

@@ -76,7 +76,7 @@ export async function rateScene(
       }, timeoutMs)
     })
     const rating = await Promise.race([service.score(input, controller.signal), timeout])
-    if (!Number.isFinite(rating.score) || typeof rating.comment !== 'string') return failedRating
+    if (rating === failedRating || !Number.isFinite(rating.score) || typeof rating.comment !== 'string') return failedRating
     return {
       score: Math.max(0, Math.min(100, Math.round(rating.score))),
       comment: Array.from(rating.comment).slice(0, 35).join(''),

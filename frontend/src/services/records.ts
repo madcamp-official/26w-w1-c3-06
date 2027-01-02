@@ -98,7 +98,11 @@ export function saveOnce(repository: RecordRepository) {
   return (record: GameRecord) => {
     let request = writes.get(record.id)
     if (!request) {
-      request = Promise.resolve().then(() => repository.save(record))
+      request = Promise.resolve().then(() => repository.save(record)).catch(error => {
+        // Only a finished write counts. A failed one may run again.
+        writes.delete(record.id)
+        throw error
+      })
       writes.set(record.id, request)
     }
     return request

@@ -10,6 +10,8 @@ export function rank<T>(items: readonly T[], score: (item: T) => number) {
 }
 
 export const sceneScore = (scene: Scene) => scene.rating?.score ?? 0
+export const scoreLabel = (scene: Scene) => scene.rating?.failed ? '채점 실패' : `${sceneScore(scene)}점`
+export const unscored = (scenes: readonly Scene[]) => scenes.filter(scene => scene.rating?.failed)
 
 export interface ActorResult {
   actor: Actor

@@ -20,6 +20,8 @@ export interface Actor {
 export interface Rating {
   score: number
   comment: string
+  /** Scoring did not work. The zero stands in until another attempt succeeds. */
+  failed?: boolean
 }
 
 export interface Scene {
@@ -63,8 +65,9 @@ export type GameEvent =
   | { type: 'skip'; now: number }
   | { type: 'rated'; round: number; actorId: string; rating: Rating }
   | { type: 'saved'; ok: boolean }
+  | { type: 'retrySave' }
 
-export const failedRating: Rating = { score: 0, comment: '이 장면의 점수를 계산하지 못했어요.' }
+export const failedRating: Rating = { score: 0, comment: '이 장면의 점수를 계산하지 못했어요.', failed: true }
 /** The actor chose to go on without a recording, so this zero is final. */
 export const skippedRating: Rating = { score: 0, comment: '녹화하지 못한 장면이에요.' }
 
@@ -121,12 +124,16 @@ export function gameReducer(game: Game, event: GameEvent): Game {
       return phase.kind === 'retake' ? finishTake(game, { video: null, lengthMs: 0, rating: skippedRating }, event.now) : game
     case 'rated': {
       const target = game.scenes.find(scene => scene.round === event.round && scene.actorId === event.actorId)
-      if (!target || target.rating) return game
+      if (!target || (target.rating && (!target.rating.failed || event.rating.failed))) return game
       return { ...game, scenes: game.scenes.map(scene => scene === target ? { ...scene, rating: event.rating } : scene) }
     }
     case 'saved':
       return phase.kind === 'result' && phase.save === 'pending'
         ? { ...game, phase: { ...phase, save: event.ok ? 'saved' : 'failed' } }
+        : game
+    case 'retrySave':
+      return phase.kind === 'result' && phase.save === 'failed'
+        ? { ...game, phase: { ...phase, save: 'pending' } }
         : game
     case 'tick': {
       const end = deadline(phase)
