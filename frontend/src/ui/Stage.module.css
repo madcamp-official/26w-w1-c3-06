@@ -1,4 +1,5 @@
 .viewport {
+  --dot-tile: 44px;
   position: fixed;
   inset: 0;
   display: grid;
@@ -23,25 +24,20 @@
 }
 .viewport::before {
   inset: 0;
-  background: url('/design/stage/dots.svg') center / cover no-repeat;
-}
-.color::after {
-  inset: 0;
-  background: radial-gradient(circle, #ffffff21 1.5px, transparent 1.8px) 0 0 / 44px 44px;
-  animation: dots 9s linear infinite;
+  background: url('/design/stage/home-glow.svg') center / cover no-repeat;
 }
 .color::before {
   background: radial-gradient(circle 499px at 217px 64px, #ffffff1f 99.8%, transparent 100%);
 }
-@keyframes dots { to { background-position: 44px 44px; } }
-.animatedDots { --dot-tile: 44px; }
-.animatedDots::before { background-image: url('/design/stage/home-glow.svg'); }
-.animatedDots::after {
+.viewport::after {
   inset: calc(-1 * var(--dot-tile)) 0 0 calc(-1 * var(--dot-tile));
   background: radial-gradient(circle, #ffffff1c 2px, transparent 2.6px) 0 0 / var(--dot-tile) var(--dot-tile);
 }
+.color::after {
+  background-image: radial-gradient(circle, #ffffff21 1.5px, transparent 1.8px);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .animatedDots::after { animation: driftDots 2.5s linear infinite; }
+  .viewport::after { animation: driftDots 2.5s linear var(--dot-delay, 0s) infinite; }
 }
 @keyframes driftDots { to { transform: translate3d(var(--dot-tile), var(--dot-tile), 0); } }
 .number {
