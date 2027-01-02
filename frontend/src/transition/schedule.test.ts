@@ -29,7 +29,7 @@ describe('shouldTransitionPhase', () => {
       { kind: 'spin', since: 0 },
       { kind: 'drawn', since: 0 },
       { kind: 'intro', since: 0 },
-      { kind: 'record', since: 0 },
+      { kind: 'record', since: 0, length: 5000 },
       { kind: 'next', since: 0 },
       { kind: 'retake' },
       { kind: 'scoring', since: 2000 },

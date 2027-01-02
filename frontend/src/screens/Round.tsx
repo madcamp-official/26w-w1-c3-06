@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { emotionIcon, type Emotion } from '../game/emotions'
-import { currentActor, duration, orderForRound, roundScenes, type Actor, type Game } from '../game/machine'
+import { currentActor, orderForRound, roundScenes, type Actor, type Game } from '../game/machine'
 import { rank, sceneScore, scoreLabel } from '../game/results'
 import { type BlockedDevices, deviceNames } from '../media/devices'
 import type { CameraStatus } from '../media/useCamera'
@@ -118,8 +118,8 @@ export function RoundScreen({ game, stream, status, blockedDevices, seconds, rem
               </div>
             )}
           </div>
-          {recording && <div className={styles.progress} aria-hidden="true">
-            <i style={{ width: `${remaining / duration.record * 100}%` }} />
+          {phase.kind === 'record' && <div className={styles.progress} aria-hidden="true">
+            <i style={{ width: `${remaining / phase.length * 100}%` }} />
           </div>}
         </div>
         <Order actors={order} turn={turn} phase={phase.kind} />

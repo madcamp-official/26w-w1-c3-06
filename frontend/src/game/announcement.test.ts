@@ -19,6 +19,6 @@ it('follows the rotating actor order and announces the transition after the fina
   expect(gameAnnouncement(second)).toContain('하람')
   const next = { ...second, turn: 1 }
   expect(gameAnnouncement({ ...next, phase: { kind: 'next', since: 2 } })).toContain('지우')
-  expect(gameAnnouncement({ ...next, phase: { kind: 'record', since: 3 } })).toContain(draw.emotions[1].name)
+  expect(gameAnnouncement({ ...next, phase: { kind: 'record', since: 3, length: 5000 } })).toContain(draw.emotions[1].name)
   expect(gameAnnouncement({ ...game, round: 3, phase: { kind: 'review', since: 4 } })).toContain('배우별 결과')
 })

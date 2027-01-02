@@ -1,12 +1,14 @@
 /*! Mediabunny source and license: /licenses/mediabunny.txt */
 import { BufferTarget, canEncodeVideo, CanvasSource, Mp4OutputFormat, Output, type VideoEncodingConfig } from 'mediabunny'
-import { duration, type GameRecord } from '../game/machine'
+import type { GameRecord } from '../game/machine'
 import type { ActorResult } from '../game/results'
 import { openPhotoFrames } from './photo'
 
 const width = 1080
 const height = 1920
 const frameRate = 30
+/** Seconds. */
+const longestTake = 5
 const bitrate = 8_000_000
 const maxBytes = 10 * 1024 * 1024
 const encoding: VideoEncodingConfig = {
@@ -32,7 +34,7 @@ export async function makeStoryVideo(record: GameRecord, actor: ActorResult | un
     const frames = await openPhotoFrames(record, actor, signal)
     try {
       if (!frames.animated) return null
-      const seconds = Math.min(frames.duration, duration.record / 1000)
+      const seconds = Math.min(frames.duration, longestTake)
       const count = Math.max(1, Math.round(seconds * frameRate))
       const draw = frames.renderer(width, height)
       const canvas = await draw(0, count, seconds)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { drawGame } from './draw'
+import { drawGame, recordTime } from './draw'
 import { createGame, currentActor, deadline, duration, failedRating, gameReducer, skippedRating, orderForRound, pendingRecord, type Actor, type Game } from './machine'
 import { actorResults, rank, sceneScore } from './results'
 
@@ -23,7 +23,7 @@ function opened(count: number) {
 function recorded(game: Game, blob: Blob | null = video) {
   return gameReducer(game, {
     type: 'recorded', round: game.round, turn: game.turn, video: blob,
-    now: deadline(game.phase) ?? 0, lengthMs: duration.record,
+    now: deadline(game.phase) ?? 0, lengthMs: 5000,
   })
 }
 
@@ -82,6 +82,13 @@ describe('game flow', () => {
     game = gameReducer(game, { type: 'rated', round: 0, actorId: '2', rating: failedRating })
     expect(advance(game).phase.kind).toBe('review')
     expect(rank(game.scenes, sceneScore).map(row => row.place)).toEqual([1, 2, 2])
+  })
+
+  it('records for as long as the line needs', () => {
+    const draw = { ...drawGame(() => 0), line: '사딸라!' }
+    const game = advance(advance({ ...opened(2), draw }))
+    expect(game.phase).toMatchObject({ kind: 'record', length: recordTime(draw.line) })
+    expect(deadline(game.phase)).toBe((game.phase as { since: number }).since + 3000)
   })
 
   it('repeats the same take after a lost recording and keeps exactly one scene for it', () => {
