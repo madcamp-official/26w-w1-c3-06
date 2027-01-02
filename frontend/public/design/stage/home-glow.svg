@@ -1,0 +1,10 @@
+<svg width="1280" height="832" viewBox="0 0 1280 832" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="glow" x1="11.0983" y1="171.69" x2="761.992" y2="1018.85" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5A22C8"/>
+      <stop offset="1" stop-color="#35108A"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="832" fill="url(#glow)"/>
+  <circle cx="217" cy="64.0002" r="499" fill="white" opacity="0.045"/>
+</svg>
