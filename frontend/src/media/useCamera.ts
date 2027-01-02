@@ -17,7 +17,7 @@ async function openDevices(): Promise<Omit<Camera, 'devices'>> {
     if (fakeCameraMode === '1') return (await import('./fakeCamera')).createFakeCamera()
   }
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { width: { ideal: 1920 }, height: { ideal: 1080 } },
+    video: { width: { ideal: 1280 }, height: { ideal: 720 } },
     audio: true,
   })
   return { stream, release: () => stream.getTracks().forEach(track => track.stop()) }

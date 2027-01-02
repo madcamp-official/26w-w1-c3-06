@@ -1,7 +1,8 @@
 /** How much closer the picture is than the full height of the camera. */
 const zoom = 1.3
-const size = 720
-const frameRate = 30
+// Small enough to upload quickly, and sharp enough for a face.
+const size = 480
+const frameRate = 24
 
 /** The square in the middle of the camera picture that the game shows and records. */
 export function cropBox(width: number, height: number) {
