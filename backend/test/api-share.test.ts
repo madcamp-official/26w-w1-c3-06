@@ -11,7 +11,7 @@ import {
   sharedGameDetailResponseSchema,
   shareTokenResponseSchema,
 } from '../src/contracts.js'
-import { MAX_PHOTO_BYTES } from '../src/media/validation.js'
+import { MAX_PHOTO_BYTES, MAX_VIDEO_BYTES } from '../src/media/validation.js'
 import { generateShareToken, MAX_SHARED_PHOTOS_PER_GAME } from '../src/share.js'
 import {
   authHeaders,
@@ -20,6 +20,7 @@ import {
   listTempFiles,
   makeCreateGameBody,
   makeJpegPayload,
+  makeMp4Payload,
   makePngPayload,
   makeWebmPayload,
   makeWebpPayload,
@@ -416,7 +417,141 @@ describe('Share API: game links, shared videos, shared photos, limits, and log r
     expect(await listTempFiles(ctx.mediaDir)).toEqual([])
   })
 
-  it('rejects non-JPEG files, spoofed signatures, empty files, wrong fields, and files over 5 MiB', async () => {
+  it('publishes GIF87a and GIF89a with GIF storage paths and anonymous responses', async () => {
+    ctx = await createTestApp({ pool: db.pool, databaseUrl: db.databaseUrl })
+    const token = await registerDevice(ctx)
+    const game = makeCreateGameBody(2)
+    const headers = authHeaders(token)
+    expect((await ctx.request({ method: 'POST', url: '/api/games', headers, payload: game })).statusCode).toBe(201)
+
+    for (const signature of ['GIF87a', 'GIF89a']) {
+      const bytes = Buffer.from(`${signature}\x01\x00\x01\x00\x00\x00\x00;`, 'ascii')
+      const mp = buildMultipartPayload([
+        { name: 'photo', filename: 'photo.jpg', contentType: 'image/gif', content: bytes },
+      ])
+      const uploaded = await ctx.request({
+        method: 'POST',
+        url: `/api/games/${game.id}/photos`,
+        headers: { ...headers, 'content-type': mp.contentType },
+        payload: mp.body,
+      })
+      expect(uploaded.statusCode).toBe(201)
+      const shareToken = shareTokenResponseSchema.parse(uploaded.json()).token
+      const photo = await ctx.request({ method: 'GET', url: `/api/shared/photos/${shareToken}` })
+      expect(photo.statusCode).toBe(200)
+      expect(photo.headers['content-type']).toBe('image/gif')
+      expect(photo.headers['x-content-type-options']).toBe('nosniff')
+      expect(photo.rawPayload).toEqual(bytes)
+
+      const stored = await db.pool.query('SELECT photo_path, photo_mime FROM shared_photos WHERE token = $1', [shareToken])
+      expect(stored.rows[0]).toEqual({
+        photo_path: expect.stringMatching(/^games\/.+\/photos\/.+\.gif$/),
+        photo_mime: 'image/gif',
+      })
+    }
+  })
+
+  it('attaches an MP4 to an existing photo once, streams it by range, and deletes it with the game', async () => {
+    ctx = await createTestApp({ pool: db.pool, databaseUrl: db.databaseUrl })
+    const headers = authHeaders(await registerDevice(ctx))
+    const game = makeCreateGameBody(2)
+    expect((await ctx.request({ method: 'POST', url: '/api/games', headers, payload: game })).statusCode).toBe(201)
+
+    const photo = { name: 'photo', filename: 'photo.gif', contentType: 'image/gif', content: Buffer.from('GIF89a\0photo') }
+    const video = { name: 'video', filename: 'video.mp4', contentType: 'video/mp4', content: makeMp4Payload(128) }
+    const otherVideo = { ...video, content: makeMp4Payload(256) }
+    const publish = (...parts: Parameters<typeof buildMultipartPayload>[0]) => {
+      const mp = buildMultipartPayload(parts)
+      return ctx!.request({
+        method: 'POST',
+        url: `/api/games/${game.id}/photos`,
+        headers: { ...headers, 'content-type': mp.contentType },
+        payload: mp.body,
+      })
+    }
+    const first = await publish(photo)
+    expect(first.statusCode).toBe(201)
+    const { token } = shareTokenResponseSchema.parse(first.json())
+    const url = `/api/shared/photos/${token}/video`
+    const missing = await ctx.request({ method: 'HEAD', url })
+    expect(missing.statusCode).toBe(404)
+    expect(missing.headers['cache-control']).toBe('no-store')
+
+    const attached = await Promise.all([publish(video, photo), publish(photo, video)])
+    for (const res of attached) {
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toEqual({ token })
+    }
+    expect((await publish(photo, otherVideo)).json()).toEqual({ token })
+    const full = await ctx.request({ method: 'GET', url })
+    expect(full.statusCode).toBe(200)
+    expect(full.rawPayload).toEqual(video.content)
+    expect(full.headers).toMatchObject({
+      'content-type': 'video/mp4',
+      'cache-control': 'no-store',
+      'accept-ranges': 'bytes',
+      'x-content-type-options': 'nosniff',
+    })
+    const head = await ctx.request({ method: 'HEAD', url })
+    expect(head.statusCode).toBe(200)
+    expect(head.headers['content-length']).toBe(String(video.content.length))
+    expect(head.rawPayload.length).toBe(0)
+    const range = await ctx.request({ method: 'GET', url, headers: { range: 'bytes=4-7' } })
+    expect(range.statusCode).toBe(206)
+    expect(range.headers['content-range']).toBe(`bytes 4-7/${video.content.length}`)
+    expect(range.rawPayload.toString()).toBe('ftyp')
+    expect((await ctx.request({ method: 'GET', url, headers: { range: 'bytes=9999-' } })).statusCode).toBe(416)
+
+    const largestPhoto = Buffer.alloc(MAX_PHOTO_BYTES)
+    photo.content.copy(largestPhoto)
+    const largestVideo = makeMp4Payload(MAX_VIDEO_BYTES - makeMp4Payload(0).length)
+    const maxUpload = [{ ...photo, content: largestPhoto }, { ...video, content: largestVideo }]
+    expect(buildMultipartPayload(maxUpload).body.length).toBeLessThan(16_000_000)
+    const second = await publish(...maxUpload)
+    expect(second.statusCode).toBe(201)
+    const secondToken = shareTokenResponseSchema.parse(second.json()).token
+    const stored = await db.pool.query('SELECT video_path, video_byte_size FROM shared_photos WHERE token = $1', [token])
+    const storedPath = path.join(ctx.mediaDir, stored.rows[0].video_path)
+    expect(stored.rows[0]).toMatchObject({ video_path: expect.stringMatching(/^games\/.+\/photos\/.+\.mp4$/), video_byte_size: video.content.length })
+    expect((await stat(storedPath)).size).toBe(video.content.length)
+    expect(await listTempFiles(ctx.mediaDir)).toEqual([])
+
+    expect((await ctx.request({ method: 'DELETE', url: `/api/games/${game.id}`, headers })).statusCode).toBe(204)
+    expect((await ctx.request({ method: 'GET', url })).statusCode).toBe(404)
+    expect((await ctx.request({ method: 'GET', url: `/api/shared/photos/${secondToken}/video` })).statusCode).toBe(404)
+    await expect(stat(storedPath)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('rejects missing photos, duplicate videos, invalid MP4 signatures and videos over 10 MiB', async () => {
+    ctx = await createTestApp({ pool: db.pool, databaseUrl: db.databaseUrl })
+    const headers = authHeaders(await registerDevice(ctx))
+    const game = makeCreateGameBody(2)
+    expect((await ctx.request({ method: 'POST', url: '/api/games', headers, payload: game })).statusCode).toBe(201)
+    const photo = { name: 'photo', filename: 'photo.jpg', contentType: 'image/jpeg', content: makeJpegPayload() }
+    const video = { name: 'video', filename: 'video.mp4', contentType: 'video/mp4', content: makeMp4Payload() }
+    const cases = [
+      { parts: [video], status: 400 },
+      { parts: [video, video], status: 400 },
+      { parts: [photo, { ...video, content: makeWebmPayload() }], status: 415 },
+      { parts: [photo, { ...video, contentType: 'video/webm', content: makeWebmPayload() }], status: 415 },
+      { parts: [photo, { ...video, content: makeMp4Payload(MAX_VIDEO_BYTES) }], status: 413 },
+    ]
+    for (const { parts, status } of cases) {
+      const mp = buildMultipartPayload(parts)
+      const result = await ctx.request({
+        method: 'POST',
+        url: `/api/games/${game.id}/photos`,
+        headers: { ...headers, 'content-type': mp.contentType },
+        payload: mp.body,
+      })
+      expect(result.statusCode).toBe(status)
+    }
+    const stored = await db.pool.query('SELECT id FROM shared_photos WHERE game_id = $1', [game.id])
+    expect(stored.rows).toEqual([])
+    expect(await listTempFiles(ctx.mediaDir)).toEqual([])
+  })
+
+  it('rejects unsupported types, spoofed signatures, empty files, wrong fields, and files over 5 MiB', async () => {
     ctx = await createTestApp({ pool: db.pool, databaseUrl: db.databaseUrl })
     const token = await registerDevice(ctx)
     const gameBody = makeCreateGameBody(2)
@@ -444,6 +579,12 @@ describe('Share API: game links, shared videos, shared photos, limits, and log r
       ]),
       buildMultipartPayload([
         { name: 'photo', filename: 'fake.jpg', contentType: 'image/jpeg', content: makeWebpPayload() },
+      ]),
+      buildMultipartPayload([
+        { name: 'photo', filename: 'fake.gif', contentType: 'image/gif', content: makeJpegPayload() },
+      ]),
+      buildMultipartPayload([
+        { name: 'photo', filename: 'fake.gif', contentType: 'image/gif', content: Buffer.from('GIF89') },
       ]),
     ]
     for (const mp of badTypePayloads) {
@@ -719,6 +860,7 @@ describe('Share API: game links, shared videos, shared photos, limits, and log r
 
     const mp1 = buildMultipartPayload([
       { name: 'photo', filename: 'p1.jpg', contentType: 'image/jpeg', content: makeUniqueJpeg(201) },
+      { name: 'video', filename: 'video.mp4', contentType: 'video/mp4', content: makeMp4Payload() },
     ])
     const mp2 = buildMultipartPayload([
       { name: 'photo', filename: 'p2.jpg', contentType: 'image/jpeg', content: makeUniqueJpeg(202) },
@@ -784,10 +926,17 @@ describe('Share API: game links, shared videos, shared photos, limits, and log r
       ).statusCode,
     ).toBe(200)
 
+    expect((await ctx.request({
+      method: 'GET',
+      url: `/api/shared/photos/${photoToken}/video`,
+      headers: { referer: `https://actor.example.com/api/shared/photos/${photoToken}/video` },
+    })).statusCode).toBe(200)
+
     const allLogs = logLines.join('')
     expect(allLogs).toContain('/api/shared/games/[REDACTED]')
     expect(allLogs).toContain(`/api/shared/games/[REDACTED]/performances/${videoPerf.id}/video`)
     expect(allLogs).toContain('/api/shared/photos/[REDACTED]')
+    expect(allLogs).toContain('/api/shared/photos/[REDACTED]/video')
     expect(allLogs).not.toContain(shareToken)
     expect(allLogs).not.toContain(photoToken)
     expect(allLogs).not.toContain(token)

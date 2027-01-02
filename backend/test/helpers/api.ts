@@ -101,7 +101,7 @@ export function buildMultipartPayload(parts: readonly MultipartFilePart[]): {
 }
 
 export interface TestHttpRequest {
-  readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  readonly method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE'
   readonly url: string
   readonly headers?: Record<string, string>
   readonly payload?: unknown

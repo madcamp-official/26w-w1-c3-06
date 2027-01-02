@@ -76,7 +76,7 @@ export function serverServices(client: ApiClient, { sharing = false } = {}): Ser
   const takePath = (take: Take) => `/games/${take.gameId}/players/${take.actorId}/rounds/${take.round + 1}`
 
   const remoteVideo = (performanceId: string): RemoteVideo => ({
-    url: async () => (await client.request<{ url: string }>(`/performances/${performanceId}/video`)).url,
+    url: async signal => (await client.request<{ url: string }>(`/performances/${performanceId}/video`, { signal })).url,
   })
 
   function rating({ score, comment, status }: ApiPerformance): Rating | null {

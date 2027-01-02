@@ -11,7 +11,7 @@ export interface HomeFace {
 }
 
 export function drawHomeFaces(width: number, height: number, random = Math.random): HomeFace[] {
-  const capacity = Math.max(14, Math.round(38 * Math.min(1, width / 1280, height / 832)))
+  const capacity = Math.max(24, Math.round(38 * Math.min(1, width / 1280, height / 832)))
   const faceCount = capacity - Math.floor(random() * 5)
   const large = 2 + Math.floor(random() * 2)
   const medium = Math.round(faceCount * (0.22 + random() * 0.1))

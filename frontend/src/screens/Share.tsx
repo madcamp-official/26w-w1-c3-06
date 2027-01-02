@@ -3,7 +3,8 @@ import { audio } from '../audio/player'
 import type { GameRecord } from '../game/machine'
 import { actorResults, standings } from '../game/results'
 import type { ShareService } from '../services/share'
-import { savePhoto, usePhoto, type SharePhoto } from '../share/usePhoto'
+import { saveShareBlob, saveShareFile } from '../share/shareFile'
+import { usePhoto, type SharePhoto } from '../share/usePhoto'
 import { Button } from '../ui/Controls'
 import { QrCode } from '../ui/QrCode'
 import { Stage } from '../ui/Stage'
@@ -58,21 +59,35 @@ export function ShareMenu({ record, back, actor, winner, link }: ShareProps & { 
 }
 
 /** Uploads the photo as soon as it is ready and shows where a phone can pick it up. */
-function PhoneCode({ record, photo, share }: { record: GameRecord; photo: Blob | null; share?: ShareService }) {
+function PhoneCode({ record, photo, video, share }: {
+  record: GameRecord; photo: Blob | null; video: Blob | null; share?: ShareService
+}) {
   const [address, setAddress] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [videoFailed, setVideoFailed] = useState(false)
+  const [videoAttempt, setVideoAttempt] = useState(0)
   useEffect(() => {
     setAddress(null)
     setFailed(false)
     if (!share || !photo) return
-    let active = true
-    share.publishPhoto(record.id, photo).then(
-      value => { if (active) setAddress(value) },
-      () => { if (active) setFailed(true) },
+    const controller = new AbortController()
+    const { signal } = controller
+    share.publishPhoto(record.id, photo, undefined, signal).then(
+      value => { if (!signal.aborted) setAddress(value) },
+      () => { if (!signal.aborted) setFailed(true) },
     )
-    return () => { active = false }
+    return () => controller.abort()
   }, [attempt, photo, record.id, share])
+  useEffect(() => {
+    if (!share || !address || !photo || !video) return
+    setVideoFailed(false)
+    const controller = new AbortController()
+    void share.publishPhoto(record.id, photo, video, controller.signal).catch(() => {
+      if (!controller.signal.aborted) setVideoFailed(true)
+    })
+    return () => controller.abort()
+  }, [address, photo, record.id, share, video, videoAttempt])
   return (
     <section className={styles.phone}>
       <div className={styles.code} role="status">
@@ -81,9 +96,10 @@ function PhoneCode({ record, photo, share }: { record: GameRecord; photo: Blob |
       </div>
       <div>
         <h2>휴대폰으로 받기</h2>
-        {share ? <p>카메라로 QR 코드를 찍으면 휴대폰에서 사진을 저장하거나 바로 공유할 수 있습니다.</p>
+        {share ? <p>카메라로 QR 코드를 찍으면 휴대폰에서 사진과 완성된 영상을 저장하거나 공유할 수 있습니다.</p>
           : <p>아직 휴대폰으로 보낼 수 없습니다. 이 컴퓨터에 저장해 주세요.</p>}
         {failed && <Button tone="light" size="compact" onClick={() => setAttempt(attempt + 1)}>다시 만들기</Button>}
+        {videoFailed && <Button tone="light" size="compact" onClick={() => setVideoAttempt(videoAttempt + 1)}>영상 다시 보내기</Button>}
       </div>
     </section>
   )
@@ -102,8 +118,17 @@ function PhotoShare({ record, back, share, title, photo, file, children }: Share
         <div className={styles.side}>
           <Header title={title} back={back} />
           {children}
-          <PhoneCode record={record} photo={photo.blob} share={share} />
-          <Button data-sound="success" disabled={!photo.url} onClick={() => { if (photo.url) savePhoto(photo.url, file) }}>이 컴퓨터에 저장</Button>
+          <PhoneCode key={photo.url} record={record} photo={photo.blob} video={photo.video} share={share} />
+          <div className={styles.photoActions}>
+            <Button data-sound="success" disabled={!photo.blob} onClick={() => {
+              if (photo.url && photo.blob) saveShareFile(photo.url, file, photo.blob.type)
+            }}>{photo.blob?.type === 'image/jpeg' ? '사진 저장' : 'GIF 저장'}</Button>
+            {(photo.makingVideo || photo.video) && (
+              <Button tone="raised" disabled={!photo.video} onClick={() => {
+                if (photo.video) saveShareBlob(photo.video, file)
+              }}>{photo.video ? '인스타용 영상 저장' : '인스타용 영상을 만들고 있습니다'}</Button>
+            )}
+          </div>
         </div>
       </div>
     </Stage>
@@ -112,7 +137,7 @@ function PhotoShare({ record, back, share, title, photo, file, children }: Share
 
 export function ActorShare({ record, ...props }: ShareProps) {
   const [selected, setSelected] = useState(record.actors[0].id)
-  const photo = usePhoto(record, selected)
+  const photo = usePhoto(record, selected, true)
   const name = record.actors.find(({ id }) => id === selected)?.name ?? ''
   return (
     <PhotoShare {...props} record={record} title="개인 기록 사진" photo={photo} file={`${name} 배우`}>
@@ -128,7 +153,7 @@ export function ActorShare({ record, ...props }: ShareProps) {
 }
 
 export function WinnerShare({ record, ...props }: ShareProps) {
-  const photo = usePhoto(record, null)
+  const photo = usePhoto(record, null, true)
   return <PhotoShare {...props} record={record} title="1등 사진" photo={photo} file="배우가 될 상이로다" />
 }
 

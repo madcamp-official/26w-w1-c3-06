@@ -70,7 +70,7 @@
 |---|---|---|
 | 이용 동의 | 녹화·AI 분석·저장·공개 내용을 읽고 체크해야 진행된다. 새로고침하면 다시 묻는다 | 필수 |
 | 게임 설정 | 인원수 2~4명을 정하고 배우 이름을 입력한다 | 필수 |
-| 카메라 확인 | 카메라와 마이크가 잘 잡히는지 확인한다. 차단되면 허용 방법을 안내한다 | 필수 |
+| 카메라 확인 | 카메라와 마이크가 잘 잡히는지 확인한다. 차단되면 어느 장치가 문제인지와 허용 방법을 안내한다 | 필수 |
 | 대사·감정 뽑기 | 슬롯머신으로 대사 54개, 감정 46개 중 대사 1개와 서로 다른 감정 4개를 뽑는다 | 필수 |
 | 반복 방지 | 한 번 나온 대사와 감정은 목록을 모두 쓸 때까지 다시 나오지 않는다 | 필수 |
 | 연기 순서 | 라운드 시작 전에 감정과 순서를 3초간 보여주고, 라운드마다 순서를 한 명씩 민다 | 필수 |
@@ -376,11 +376,13 @@ VITE_API_MODE=server npm run dev
 
 | 분류 | 사용 기술 |
 |---|---|
-| Frontend | React, Vite, TypeScript(strict), React Router, CSS Modules, Noto Sans KR |
+| Frontend | React, Vite, TypeScript(strict), React Router, CSS Modules, Pretendard, Paperlogy |
 | Backend | |
 | Database | IndexedDB |
 | Deployment | |
 | 기타 | MediaRecorder, Web Audio API, Vitest, ESLint |
+
+[프리텐다드 1.3.9](https://github.com/orioncactus/pretendard)는 npm의 동적 서브셋을 사용합니다. [페이퍼로지 1.001 Black](https://github.com/Freesentation/paperlogy)은 공통 문자와 나머지 문자를 별도 WOFF2 파일로 제공합니다. 두 글꼴은 SIL OFL 1.1을 따릅니다. [페이퍼로지 라이선스 전문](frontend/public/fonts/paperlogy/OFL.txt)
 
 현재 `mockScoringService`는 영상을 분석하지 않는 임시 구현입니다. 1~3초 후 임의 점수와 정해진 한줄평을 반환하며 외부 API를 호출하지 않습니다. 리더보드의 '전체' 탭은 같은 로컬 기록에서 이름, 점수, 대사, 날짜와 시상대용 감정 아이콘을 표시합니다.
 

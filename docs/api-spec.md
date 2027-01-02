@@ -109,8 +109,9 @@ Fastify Pino 로거는 `req.headers.authorization`, `req.headers.referer`, `req.
 | `POST` | `/api/games/:gameId/share` | Bearer | 게임 공유 링크 토큰 발급 (멱등) |
 | `GET` | `/api/shared/games/:token` | 없음 | 공유 토큰으로 게임 상세 및 공유 영상 경로 조회 |
 | `GET` | `/api/shared/games/:token/performances/:performanceId/video` | 없음 | 공유 토큰에 속한 연기 영상 스트리밍 (`Range` 지원) |
-| `POST` | `/api/games/:gameId/photos` | Bearer | 공유용 JPEG 사진 업로드 및 토큰 발급 (SHA-256 중복 제거) |
-| `GET` | `/api/shared/photos/:token` | 없음 | 공유 토큰으로 JPEG 사진 조회 |
+| `POST` | `/api/games/:gameId/photos` | Bearer | 공유 사진과 선택 MP4 업로드 및 토큰 발급 (사진 SHA-256 중복 제거) |
+| `GET` | `/api/shared/photos/:token` | 없음 | 공유 토큰으로 GIF 또는 JPEG 사진 조회 |
+| `GET`, `HEAD` | `/api/shared/photos/:token/video` | 없음 | 공유 영상 스트리밍 또는 첨부 여부 확인 |
 | `DELETE` | `/api/games/:gameId` | Bearer | 게임 기록과 저장된 미디어 파일 영구 삭제 |
 
 ## 엔드포인트 상세
@@ -705,26 +706,30 @@ Content-Length: 65536
 
 ### `POST /api/games/:gameId/photos`
 
-QR 코드 공유용 JPEG 사진 1장을 업로드하고 32바이트 무작위 base64url(43자) 공유 토큰을 반환합니다. 파일은 `<MEDIA_DIR>/games/<gameId>/photos/<photoId>.jpg`에 저장되어 게임 삭제와 고아 디렉터리 정리가 함께 적용됩니다.
+QR 코드로 공유할 GIF 또는 JPEG 사진 1장과 선택 MP4 영상을 업로드하고 32바이트 무작위 base64url(43자) 공유 토큰을 반환합니다. 사진과 영상은 각각 `<MEDIA_DIR>/games/<gameId>/photos/<photoId>.<gif 또는 jpg>`, `<MEDIA_DIR>/games/<gameId>/photos/<photoId>.mp4`에 저장합니다.
 
 - 인증: `Authorization: Bearer <token>`
 - 요청 형식: `multipart/form-data`
 - 경로 파라미터: `gameId` (UUID)
 - 멀티파트 파일 필드:
-  - `photo` (필수, 1개): 최대 5 MiB(`5242880` bytes). 선언 MIME 타입이 `image/jpeg`이고 파일 앞 3바이트 시그니처가 JPEG(`FF D8 FF`)여야 합니다.
+  - `photo` (필수, 1개): 최대 5 MiB(`5242880` bytes). 선언 MIME 타입에 맞는 파일 시그니처가 필요합니다.
+    - `image/gif`: 파일 앞 6바이트가 `GIF87a` 또는 `GIF89a`
+    - `image/jpeg`: 파일 앞 3바이트가 `FF D8 FF`
+  - `video` (선택, 최대 1개): 최대 10 MiB(`10485760` bytes). 선언 MIME 타입은 `video/mp4`이며, MP4의 `ftyp` 시그니처가 필요합니다.
+  - 파일 본문의 합은 최대 15 MiB입니다. Caddy는 multipart 헤더를 포함한 전체 요청 본문에 16 MB 상한을 적용합니다.
 - 중복 제거와 상한:
-  - 스트리밍 단계에서 본문의 SHA-256 해시를 계산합니다. 같은 게임에 같은 내용(SHA-256)의 사진을 다시 올리면 새 파일을 저장하지 않고 기존 토큰을 반환합니다.
+  - 스트리밍 단계에서 사진 본문의 SHA-256 해시를 계산합니다. 같은 게임에 같은 사진을 다시 올리면 기존 토큰을 반환합니다. 기존 사진에 영상이 없고 요청에 영상이 있으면 같은 토큰에 영상을 추가합니다. 먼저 첨부된 영상이 있으면 계속 제공하며, 영상 첨부는 사진 장수에 포함하지 않습니다.
   - 게임당 서로 다른 공유 사진은 최대 20장까지 저장할 수 있으며 초과 시 `409 CONFLICT`를 반환합니다.
   - DB 트랜잭션에서 `games` 행에 `FOR UPDATE` 잠금을 잡아 동시 업로드에서도 중복 제거와 20장 상한을 지키며, 업로드 도중 게임이 삭제되면 임시 파일과 커밋 파일이 남지 않습니다.
 - 상태 코드:
   - `201 Created`: 새 사진 저장 및 토큰 발급
   - `200 OK`: 같은 게임에 동일 SHA-256 사진이 이미 있어 기존 토큰 반환
-  - `400 Bad Request`: 잘못된 `gameId`, `photo` 누락, 중복 `photo` 파트, 허용되지 않은 파일 필드명, 빈 파일
+  - `400 Bad Request`: 잘못된 `gameId`, `photo` 누락, 중복 파일 파트, 허용되지 않은 파일 필드명, 빈 파일
   - `401 Unauthorized`: 인증 실패
   - `404 Not Found`: 게임이 없거나 타 기기 소유
   - `409 Conflict`: 게임당 공유 사진 20장 상한 초과
-  - `413 Payload Too Large`: 5 MiB 초과
-  - `415 Unsupported Media Type`: `multipart/form-data` 아님, `image/jpeg` 외 MIME 타입, 또는 JPEG 매직 바이트 불일치
+  - `413 Payload Too Large`: 사진 5 MiB, 영상 10 MiB 또는 전체 요청 본문 상한 초과
+  - `415 Unsupported Media Type`: `multipart/form-data` 아님, 필드에 허용되지 않는 MIME 타입, 또는 선언 MIME 타입과 파일 시그니처 불일치
   - `429 Too Many Requests`: `RATE_LIMITED` (`photos:ip`, `photos:device`)
 
 응답 예시 (`201 Created` 또는 `200 OK`):
@@ -737,20 +742,30 @@ QR 코드 공유용 JPEG 사진 1장을 업로드하고 32바이트 무작위 ba
 
 ### `GET /api/shared/photos/:token`
 
-공유 토큰으로 업로드된 JPEG 사진을 인증 없이 반환합니다.
+공유 토큰으로 업로드된 GIF 또는 JPEG 사진을 인증 없이 반환합니다. 기존 JPEG 공유 토큰도 계속 사용할 수 있습니다.
 
 - 인증: 없음
 - 경로 파라미터: `token` (43자 base64url 공유 토큰)
 - 공통 응답 헤더:
-  - `Content-Type: image/jpeg`
+  - `Content-Type: image/gif` 또는 `image/jpeg`
   - `Cache-Control: no-store`
   - `X-Content-Type-Options: nosniff`
   - `Accept-Ranges: bytes`
 - 상태 코드:
-  - `200 OK`: 전체 JPEG 바이너리 반환
+  - `200 OK`: 전체 사진 바이너리 반환
   - `206 Partial Content`: 유효한 `Range` 요청
   - `404 Not Found`: 토큰 형식이 잘못되었거나 없는 토큰(게임 삭제 포함)
   - `416 Range Not Satisfiable`: 유효하지 않거나 범위를 벗어난 `Range` 헤더
+
+### `GET /api/shared/photos/:token/video`, `HEAD /api/shared/photos/:token/video`
+
+사진과 같은 토큰으로 첨부 MP4를 인증 없이 조회합니다. `HEAD`를 사용하면 영상 본문을 내려받지 않고 첨부 여부를 확인할 수 있습니다. 접근 로그는 사진 경로와 같은 방식으로 토큰 세그먼트를 가립니다.
+
+- 응답 헤더 `Cache-Control: no-store`를 설정합니다. 영상 응답에는 `Content-Type: video/mp4`, `Accept-Ranges: bytes`, `X-Content-Type-Options: nosniff`가 포함됩니다.
+- `200 OK`는 MP4 전체를 반환합니다. `HEAD` 응답에는 본문이 없습니다.
+- `206 Partial Content`는 유효한 `Range` 요청에 해당하는 범위를 반환합니다.
+- `404 Not Found`는 토큰이 유효하지 않거나 영상이 첨부되지 않은 경우에 반환합니다.
+- `416 Range Not Satisfiable`는 바이트 범위가 유효하지 않거나 파일 크기를 벗어난 경우에 반환합니다.
 
 ### `DELETE /api/games/:gameId`
 

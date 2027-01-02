@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { emotionIcon, type Emotion } from '../game/emotions'
 import { currentActor, duration, orderForRound, roundScenes, type Actor, type Game } from '../game/machine'
 import { rank, sceneScore, scoreLabel } from '../game/results'
+import { type BlockedDevices, deviceNames } from '../media/devices'
 import type { CameraStatus } from '../media/useCamera'
 import { Button } from '../ui/Controls'
 import { NumberArt, Stage, stageInk } from '../ui/Stage'
@@ -48,10 +49,11 @@ function RoundHeader({ line, emotions, round }: { line: string; emotions: readon
   )
 }
 
-export function RoundScreen({ game, stream, status, seconds, remaining, reconnect, retake, skip }: {
+export function RoundScreen({ game, stream, status, blockedDevices, seconds, remaining, reconnect, retake, skip }: {
   game: Game
   stream: MediaStream | null
   status: CameraStatus
+  blockedDevices: BlockedDevices
   seconds: number
   remaining: number
   reconnect: () => void
@@ -67,10 +69,11 @@ export function RoundScreen({ game, stream, status, seconds, remaining, reconnec
   const order = orderForRound(actors, round)
   const header = <RoundHeader line={draw.line} emotions={draw.emotions} round={round} />
   if (phase.kind === 'intro') {
+    const emotionFontSize = emotion.name.length <= 5 ? 150 : emotion.name.length <= 9 ? 92 : 74
     return (
       <Stage title={`${round + 1}라운드 안내`} color={emotion.color} screen={`round-intro-${round + 1}`}>
         <p className={styles.roundLabel}>{round + 1}라운드</p>
-        <h1 className={styles.emotionName} style={{ '--emotion-font': emotion.name.length > 5 ? '92px' : '150px' } as CSSProperties}>{emotion.name}</h1>
+        <h1 className={styles.emotionName} style={{ '--emotion-font': `${emotionFontSize}px` } as CSSProperties}>{emotion.name}</h1>
         <p className={styles.introLine}>{draw.line}</p>
         <img className={styles.bigEmotion} src={emotionIcon(emotion)} alt="" />
         <p className={styles.first}>{round > 0 ? '이번에는 ' : ''}{actor.name}부터 시작합니다</p>
@@ -88,8 +91,8 @@ export function RoundScreen({ game, stream, status, seconds, remaining, reconnec
             <CameraVideo stream={stream} />
             <div className={`${styles.nextActor} ${styles.retake}`}>
               <p>녹화하지 못했습니다</p><strong>{actor.name}</strong>
-              <span>{connected ? '같은 감정으로 다시 찍어 주세요' : status === 'loading' ? '카메라를 연결하고 있습니다' : '카메라 연결을 확인해 주세요'}</span>
-              <Button tone="violet" data-sound={connected ? 'none' : undefined} disabled={status === 'loading'} onClick={connected ? retake : reconnect}>{connected ? '다시 찍기' : '카메라 다시 연결'}</Button>
+              <span>{connected ? '같은 감정으로 다시 찍어 주세요' : status === 'loading' ? '카메라를 연결하고 있습니다' : `${deviceNames(blockedDevices)} 연결을 확인해 주세요`}</span>
+              <Button tone="violet" data-sound={connected ? 'none' : undefined} disabled={status === 'loading'} onClick={connected ? retake : reconnect}>{connected ? '다시 찍기' : `${deviceNames(blockedDevices)} 다시 연결`}</Button>
               <Button size="compact" data-sound="none" onClick={skip}>0점으로 넘어가기</Button>
             </div>
           </div>

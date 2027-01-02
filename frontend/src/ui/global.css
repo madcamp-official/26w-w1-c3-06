@@ -1,7 +1,9 @@
-@import '@fontsource-variable/noto-sans-kr';
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+@import './paperlogy.css';
 
 :root {
-  font-family: 'Noto Sans KR Variable', sans-serif;
+  font-family: 'Pretendard Variable', sans-serif;
+  --display-font: 'Paperlogy', 'Pretendard Variable', sans-serif;
   font-synthesis: none;
   color: #fff;
   background: #35108a;

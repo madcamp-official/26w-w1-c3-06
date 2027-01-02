@@ -8,10 +8,13 @@ import {
   shareTokenResponseSchema,
 } from '../contracts.js'
 import { AppError } from '../errors.js'
+import type { StagedMediaFile } from '../media/storage.js'
 import {
   extensionForMime,
   MAX_PHOTO_BYTES,
+  MAX_VIDEO_BYTES,
   validatePhotoMedia,
+  validateVideoMedia,
   type PhotoMime,
 } from '../media/validation.js'
 import {
@@ -39,11 +42,10 @@ const sharedVideoRawParamsSchema = z.object({
   performanceId: z.string(),
 })
 
-interface StagedPhotoUpload {
-  readonly tempPath: string
-  readonly mime: PhotoMime
-  readonly size: number
-  readonly sha256: string
+interface SharedPhotoRow {
+  readonly id: string
+  readonly token: string
+  readonly video_path: string | null
 }
 
 interface MediaPathRow {
@@ -190,47 +192,45 @@ export function registerShareRoutes(app: FastifyInstance, ctx: RouteContext): vo
       throw new AppError(404, 'NOT_FOUND', 'Game not found')
     }
 
-    let stagedPhoto: StagedPhotoUpload | null = null
-    let committedPhotoPath: string | null = null
+    let stagedPhoto: (StagedMediaFile & { mime: PhotoMime }) | undefined
+    let stagedVideo: StagedMediaFile | undefined
+    const tempPaths: string[] = []
+    const committedPaths: string[] = []
     let committed = false
+
+    const commitFile = async (staged: StagedMediaFile, relativePath: string) => {
+      await ctx.storage.commitFile(staged.tempPath, relativePath)
+      committedPaths.push(ctx.storage.resolvePath(relativePath))
+    }
 
     try {
       for await (const part of request.parts()) {
-        if (part.type === 'field') {
-          continue
-        }
+        if (part.type === 'field') continue
 
-        if (part.fieldname !== 'photo') {
+        const { fieldname } = part
+        if (fieldname !== 'photo' && fieldname !== 'video') {
           part.file.resume()
-          throw new AppError(400, 'VALIDATION_ERROR', `Unexpected file field: ${part.fieldname}`)
+          throw new AppError(400, 'VALIDATION_ERROR', `Unexpected file field: ${fieldname}`)
         }
-
-        if (stagedPhoto !== null) {
+        if (fieldname === 'photo' ? stagedPhoto : stagedVideo) {
           part.file.resume()
-          throw new AppError(400, 'VALIDATION_ERROR', 'Duplicate photo file part')
+          throw new AppError(400, 'VALIDATION_ERROR', `Duplicate ${fieldname} file part`)
         }
 
-        const staged = await ctx.storage.stageStream(part.file, MAX_PHOTO_BYTES)
+        const limit = fieldname === 'photo' ? MAX_PHOTO_BYTES : MAX_VIDEO_BYTES
+        const staged = await ctx.storage.stageStream(part.file, limit)
+        tempPaths.push(staged.tempPath)
         if (part.file.truncated) {
-          await ctx.storage.cleanupTemp(staged.tempPath)
-          throw new AppError(
-            413,
-            'PAYLOAD_TOO_LARGE',
-            `Uploaded file exceeds maximum allowed size of ${MAX_PHOTO_BYTES} bytes`,
-          )
+          throw new AppError(413, 'PAYLOAD_TOO_LARGE', `Uploaded file exceeds maximum allowed size of ${limit} bytes`)
         }
 
-        try {
-          const mime = validatePhotoMedia(part.mimetype, staged.head)
-          stagedPhoto = {
-            tempPath: staged.tempPath,
-            mime,
-            size: staged.size,
-            sha256: staged.sha256,
+        if (fieldname === 'photo') {
+          stagedPhoto = { ...staged, mime: validatePhotoMedia(part.mimetype, staged.head) }
+        } else {
+          if (validateVideoMedia(part.mimetype, staged.head) !== 'video/mp4') {
+            throw new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Shared video must be MP4')
           }
-        } catch (err) {
-          await ctx.storage.cleanupTemp(staged.tempPath)
-          throw err
+          stagedVideo = staged
         }
       }
 
@@ -247,76 +247,48 @@ export function registerShareRoutes(app: FastifyInstance, ctx: RouteContext): vo
           [params.gameId, auth.deviceId],
         )
         if (gameLock.rows.length === 0) {
-          await client.query('ROLLBACK')
           throw new AppError(404, 'NOT_FOUND', 'Game not found')
         }
 
-        const duplicateRes = await client.query<{ token: string }>(
-          'SELECT token FROM shared_photos WHERE game_id = $1 AND content_sha256 = $2',
+        const duplicate = (await client.query<SharedPhotoRow>(
+          'SELECT id, token, video_path FROM shared_photos WHERE game_id = $1 AND content_sha256 = $2',
           [params.gameId, stagedPhoto.sha256],
-        )
-        const duplicate = duplicateRes.rows[0]
-        if (duplicate) {
-          await client.query('COMMIT')
-          return reply.status(200).send(shareTokenResponseSchema.parse({ token: duplicate.token }))
-        }
+        )).rows[0]
 
-        const countRes = await client.query<{ count: number }>(
-          'SELECT COUNT(*)::int AS count FROM shared_photos WHERE game_id = $1',
-          [params.gameId],
-        )
-        const currentCount = countRes.rows[0]?.count ?? 0
-        if (currentCount >= MAX_SHARED_PHOTOS_PER_GAME) {
-          await client.query('ROLLBACK')
-          throw new AppError(
-            409,
-            'CONFLICT',
-            `Maximum of ${MAX_SHARED_PHOTOS_PER_GAME} shared photos per game reached`,
+        let photo = duplicate
+        if (!photo) {
+          const countRes = await client.query<{ count: number }>(
+            'SELECT COUNT(*)::int AS count FROM shared_photos WHERE game_id = $1',
+            [params.gameId],
           )
+          if ((countRes.rows[0]?.count ?? 0) >= MAX_SHARED_PHOTOS_PER_GAME) {
+            throw new AppError(409, 'CONFLICT', `Maximum of ${MAX_SHARED_PHOTOS_PER_GAME} shared photos per game reached`)
+          }
+
+          const photoId = randomUUID()
+          const photoRelPath = ctx.storage.photoRelativePath(params.gameId, photoId, extensionForMime(stagedPhoto.mime))
+          const inserted = await client.query<SharedPhotoRow>(
+            `INSERT INTO shared_photos (id, game_id, token, content_sha256, photo_path, photo_mime, byte_size)
+             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, token, video_path`,
+            [photoId, params.gameId, generateShareToken(), stagedPhoto.sha256, photoRelPath, stagedPhoto.mime, stagedPhoto.size],
+          )
+          photo = inserted.rows[0]
+          if (!photo) throw new Error('Failed to insert shared photo')
+          await commitFile(stagedPhoto, photoRelPath)
         }
 
-        const photoId = randomUUID()
-        const token = generateShareToken()
-        const photoRelPath = ctx.storage.photoRelativePath(
-          params.gameId,
-          photoId,
-          extensionForMime(stagedPhoto.mime),
-        )
-
-        const insertRes = await client.query<{ token: string }>(
-          `INSERT INTO shared_photos (
-             id,
-             game_id,
-             token,
-             content_sha256,
-             photo_path,
-             photo_mime,
-             byte_size
-           )
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
-           RETURNING token`,
-          [
-            photoId,
-            params.gameId,
-            token,
-            stagedPhoto.sha256,
-            photoRelPath,
-            stagedPhoto.mime,
-            stagedPhoto.size,
-          ],
-        )
-        const inserted = insertRes.rows[0]
-        if (!inserted) {
-          throw new Error('Failed to insert shared photo')
+        if (stagedVideo && !photo.video_path) {
+          const videoPath = ctx.storage.photoRelativePath(params.gameId, photo.id, extensionForMime('video/mp4'))
+          await client.query(
+            'UPDATE shared_photos SET video_path = $2, video_byte_size = $3 WHERE id = $1',
+            [photo.id, videoPath, stagedVideo.size],
+          )
+          await commitFile(stagedVideo, videoPath)
         }
-
-        await ctx.storage.commitFile(stagedPhoto.tempPath, photoRelPath)
-        committedPhotoPath = ctx.storage.resolvePath(photoRelPath)
-        stagedPhoto = null
 
         await client.query('COMMIT')
         committed = true
-        return reply.status(201).send(shareTokenResponseSchema.parse({ token: inserted.token }))
+        return reply.status(duplicate ? 200 : 201).send(shareTokenResponseSchema.parse({ token: photo.token }))
       } catch (err) {
         await client.query('ROLLBACK').catch(() => undefined)
         throw err
@@ -324,12 +296,8 @@ export function registerShareRoutes(app: FastifyInstance, ctx: RouteContext): vo
         client.release()
       }
     } finally {
-      if (stagedPhoto) {
-        await ctx.storage.cleanupTemp(stagedPhoto.tempPath).catch(() => undefined)
-      }
-      if (!committed && committedPhotoPath) {
-        await ctx.storage.cleanupTemp(committedPhotoPath).catch(() => undefined)
-      }
+      const paths = committed ? tempPaths : [...tempPaths, ...committedPaths]
+      await Promise.all(paths.map(file => ctx.storage.cleanupTemp(file).catch(() => undefined)))
     }
   })
 
@@ -350,6 +318,23 @@ export function registerShareRoutes(app: FastifyInstance, ctx: RouteContext): vo
     return streamMediaFile(ctx, request, reply, {
       relativePath: photo.media_path,
       mimeType: photo.media_mime,
+      cacheControl: 'no-store',
+    })
+  })
+
+  app.get('/api/shared/photos/:token/video', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const token = parseShareTokenParam(request.params, 'Shared video not found')
+    const { rows } = await ctx.pool.query<{ video_path: string }>(
+      'SELECT video_path FROM shared_photos WHERE token = $1 AND video_path IS NOT NULL',
+      [token],
+    )
+    const { video_path: relativePath } = rows[0] ?? {}
+    if (!relativePath) throw new AppError(404, 'NOT_FOUND', 'Shared video not found')
+
+    return streamMediaFile(ctx, request, reply, {
+      relativePath,
+      mimeType: 'video/mp4',
       cacheControl: 'no-store',
     })
   })

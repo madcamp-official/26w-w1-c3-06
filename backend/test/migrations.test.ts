@@ -113,6 +113,8 @@ describe('PostgreSQL migrations and schema constraints', () => {
       '001_initial.sql',
       '002_allow_two_players.sql',
       '003_share_links_and_photos.sql',
+      '004_allow_gif_shared_photos.sql',
+      '005_add_shared_photo_video.sql',
     ])
 
     const second = await runMigrations(db.pool)
@@ -447,6 +449,8 @@ describe('PostgreSQL migrations and schema constraints', () => {
       expect(upgradeApplied).toEqual([
         '002_allow_two_players.sql',
         '003_share_links_and_photos.sql',
+        '004_allow_gif_shared_photos.sql',
+        '005_add_shared_photo_video.sql',
       ])
 
       const afterGames = (
@@ -606,7 +610,7 @@ describe('PostgreSQL migrations and schema constraints', () => {
     expect(remainingPhotos.rows).toEqual([])
   })
 
-  it('applies 003 cleanly onto a 001+002 database with existing game data intact', async () => {
+  it('preserves game data through 003 and existing JPEG photos through 004', async () => {
     const upgradeDb = await createTestDatabase({ migrate: false })
     const pre003Dir = await mkdtemp(path.join(os.tmpdir(), 'actor-party-mig-001-002-'))
 
@@ -650,7 +654,11 @@ describe('PostgreSQL migrations and schema constraints', () => {
         await upgradeDb.pool.query('SELECT * FROM performances ORDER BY id ASC')
       ).rows
 
-      const applied003 = await runMigrations(upgradeDb.pool)
+      await copyFile(
+        path.join(MIGRATIONS_DIR, '003_share_links_and_photos.sql'),
+        path.join(pre003Dir, '003_share_links_and_photos.sql'),
+      )
+      const applied003 = await runMigrations(upgradeDb.pool, pre003Dir)
       expect(applied003).toEqual(['003_share_links_and_photos.sql'])
 
       expect((await upgradeDb.pool.query('SELECT * FROM games ORDER BY id ASC')).rows).toEqual(
@@ -673,8 +681,66 @@ describe('PostgreSQL migrations and schema constraints', () => {
         [gameId],
       )
       expect(shareRes.rows[0]?.token).toBe(shareToken)
+
+      const insertPhoto = (mime: string, token: string, sha: string, extension: string) =>
+        upgradeDb.pool.query(
+          `INSERT INTO shared_photos (game_id, token, content_sha256, photo_path, photo_mime, byte_size)
+           VALUES ($1, $2, $3, $4, $5, 1024)`,
+          [gameId, token.repeat(43), sha.repeat(64), `games/${gameId}/photos/${token}.${extension}`, mime],
+        )
+      await insertPhoto('image/jpeg', 'J', '1', 'jpg')
+      const beforePhotos = (await upgradeDb.pool.query('SELECT * FROM shared_photos')).rows
+      await expect(insertPhoto('image/gif', 'G', '2', 'gif')).rejects.toMatchObject({ code: '23514' })
+
+      await copyFile(
+        path.join(MIGRATIONS_DIR, '004_allow_gif_shared_photos.sql'),
+        path.join(pre003Dir, '004_allow_gif_shared_photos.sql'),
+      )
+      expect(await runMigrations(upgradeDb.pool, pre003Dir)).toEqual(['004_allow_gif_shared_photos.sql'])
+      expect((await upgradeDb.pool.query('SELECT * FROM shared_photos')).rows).toEqual(beforePhotos)
+      await insertPhoto('image/gif', 'G', '2', 'gif')
+      await expect(insertPhoto('image/png', 'P', '3', 'png')).rejects.toMatchObject({ code: '23514' })
     } finally {
       await rm(pre003Dir, { recursive: true, force: true })
+      await upgradeDb.close()
+    }
+  }, 30_000)
+
+  it('preserves existing JPEG and GIF shares when applying 005 to a database migrated through 004', async () => {
+    const upgradeDb = await createTestDatabase({ migrate: false })
+    const through004 = await mkdtemp(path.join(os.tmpdir(), 'actor-party-mig-through-004-'))
+    const existingMigrations = [
+      '001_initial.sql',
+      '002_allow_two_players.sql',
+      '003_share_links_and_photos.sql',
+      '004_allow_gif_shared_photos.sql',
+    ]
+    try {
+      await Promise.all(existingMigrations.map(name => copyFile(path.join(MIGRATIONS_DIR, name), path.join(through004, name))))
+      expect(await runMigrations(upgradeDb.pool, through004)).toEqual(existingMigrations)
+      const deviceId = await insertDevice(upgradeDb, '9')
+      const gameId = await insertGame(upgradeDb, deviceId, { playerCount: 2 })
+      await upgradeDb.pool.query(
+        `INSERT INTO shared_photos (game_id, token, content_sha256, photo_path, photo_mime, byte_size)
+         VALUES ($1, $2, $3, 'games/photo.jpg', 'image/jpeg', 100),
+                ($1, $4, $5, 'games/photo.gif', 'image/gif', 200)`,
+        [gameId, 'J'.repeat(43), '1'.repeat(64), 'G'.repeat(43), '2'.repeat(64)],
+      )
+      const before = (await upgradeDb.pool.query('SELECT * FROM shared_photos ORDER BY photo_mime')).rows
+
+      expect(await runMigrations(upgradeDb.pool)).toEqual(['005_add_shared_photo_video.sql'])
+      expect((await upgradeDb.pool.query('SELECT * FROM shared_photos ORDER BY photo_mime')).rows).toEqual(
+        before.map(row => ({ ...row, video_path: null, video_byte_size: null })),
+      )
+      const update = (size: number | null) => upgradeDb.pool.query(
+        "UPDATE shared_photos SET video_path = 'games/photo.mp4', video_byte_size = $1 WHERE photo_mime = 'image/gif'",
+        [size],
+      )
+      await expect(update(null)).rejects.toMatchObject({ code: '23514' })
+      await expect(update(10 * 1024 * 1024 + 1)).rejects.toMatchObject({ code: '23514' })
+      expect((await update(10 * 1024 * 1024)).rowCount).toBe(1)
+    } finally {
+      await rm(through004, { recursive: true, force: true })
       await upgradeDb.close()
     }
   }, 30_000)

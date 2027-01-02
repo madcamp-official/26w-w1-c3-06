@@ -8,7 +8,7 @@ export class ApiError extends Error {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE'
   json?: unknown
   form?: FormData
   signal?: AbortSignal
@@ -43,7 +43,7 @@ export function createApiClient({ base = '/api', send = (input, init) => fetch(i
       throw new ApiError(response.status, body?.error?.code ?? 'UNKNOWN', body?.error?.message ?? response.statusText, wait > 0 ? wait * 1000 : undefined)
     }
     if (binary) return await response.blob() as unknown
-    return response.status === 204 ? undefined : await response.json() as unknown
+    return method === 'HEAD' || response.status === 204 ? undefined : await response.json() as unknown
   }
 
   function device(): Promise<string> {
