@@ -17,9 +17,9 @@ import { RoundScreen } from './screens/Round'
 import { ActorShare, LinkShare, ShareMenu, WinnerShare } from './screens/Share'
 import { SharedGame, SharedPhoto } from './screens/Shared'
 import { services } from './services'
-import { preloadSlateAssets } from './transition/loader'
-import { phaseTransitionStart } from './transition/schedule'
-import { SlateTransitionProvider, useSlateTransition } from './transition/SlateTransition'
+import { preloadTransitionAssets } from './transition/loader'
+import { phaseTransition } from './transition/schedule'
+import { ScreenTransitionProvider, useScreenTransition } from './transition/ScreenTransition'
 
 const cameraPath = '/setup/camera'
 const drawPath = '/play/draw'
@@ -71,20 +71,22 @@ function GameSession(props: GameSessionProps) {
 function Play({ session, again, home, stream, status, blocked, connect, stop }: GameSessionProps & Pick<ReturnType<typeof useCamera>, 'stream' | 'status' | 'blocked' | 'connect' | 'stop'>) {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
-  const transition = useSlateTransition()
+  const transition = useScreenTransition()
   const [gameId] = useState(() => crypto.randomUUID())
   const { game, dispatch, skipTake, remaining, seconds, unreachable } = useGame(gameId, session.actors, stream, services.scoring, services.records)
   const phase = game.phase
 
   useEffect(() => {
-    void preloadSlateAssets()
+    void preloadTransitionAssets('slate').then(() => preloadTransitionAssets('curtain'))
   }, [])
 
-  const transitionStart = phaseTransitionStart(phase, game.round)
+  const scheduledTransition = phaseTransition(phase, game.round)
+  const transitionKind = scheduledTransition?.kind ?? null
+  const transitionStart = scheduledTransition?.startAt ?? null
   useEffect(() => {
-    if (transitionStart === null) return
-    return transition.scheduleAt(transitionStart)
-  }, [transition, transitionStart])
+    if (transitionKind === null || transitionStart === null) return
+    return transition.scheduleAt(transitionKind, transitionStart)
+  }, [transition, transitionKind, transitionStart])
 
   useEffect(() => {
     if (phase.kind === 'result') stop()
@@ -145,7 +147,7 @@ function AppContent() {
   useGlobalAudio()
   const { pathname, search, state } = useLocation()
   const navigate = useNavigate()
-  const transition = useSlateTransition()
+  const transition = useScreenTransition()
   const [consent, setConsent] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
   const insideGame = gamePaths.has(pathname)
@@ -191,8 +193,8 @@ function AppContent() {
 
 export function App() {
   return (
-    <SlateTransitionProvider>
+    <ScreenTransitionProvider>
       <AppContent />
-    </SlateTransitionProvider>
+    </ScreenTransitionProvider>
   )
 }

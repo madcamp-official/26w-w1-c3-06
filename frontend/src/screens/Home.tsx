@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { useLocation, useNavigate } from 'react-router'
 import type { Actor } from '../game/machine'
 import { distinctNames } from '../game/names'
-import { preloadSlateAssets } from '../transition/loader'
-import { useSlateTransition, type TransitionHandle } from '../transition/SlateTransition'
+import { preloadTransitionAssets } from '../transition/loader'
+import { useScreenTransition, type TransitionHandle } from '../transition/ScreenTransition'
 import { Button, Modal } from '../ui/Controls'
 import { Stage, stageAsset } from '../ui/Stage'
 import styles from './Home.module.css'
@@ -36,7 +36,7 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
 
   const navigate = useNavigate()
   const { search, state } = useLocation()
-  const transition = useSlateTransition()
+  const transition = useScreenTransition()
   const modal = state?.showSetup ? (consent ? 'setup' : 'consent') : null
   const [checked, setChecked] = useState(false)
   const [count, setCount] = useState(initialActors?.length ?? 4)
@@ -49,7 +49,7 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
   const hasDuplicateNames = finalNames.some((name, index) => names[index].trim() && name !== names[index].trim())
 
   useEffect(() => {
-    void preloadSlateAssets()
+    void preloadTransitionAssets('slate').then(() => preloadTransitionAssets('curtain'))
   }, [])
 
   useEffect(() => {
@@ -98,7 +98,7 @@ export function Home({ consent, initialActors, giveConsent, begin }: {
     startingRef.current = true
     setStarting(true)
     let swapped = false
-    const handle = transition.start({
+    const handle = transition.start('slate', {
       onSwap: () => {
         swapped = true
         pendingStartRef.current = null

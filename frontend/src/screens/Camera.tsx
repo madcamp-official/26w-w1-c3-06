@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { scheduleSound } from '../audio/useAudio'
 import { type BlockedDevices, deviceNames } from '../media/devices'
 import { type CameraStatus, useMicrophoneLevel } from '../media/useCamera'
-import { preloadSlateAssets } from '../transition/loader'
+import { preloadTransitionAssets } from '../transition/loader'
 import { createPendingTransition } from '../transition/pending'
-import { useSlateTransition } from '../transition/SlateTransition'
+import { useScreenTransition } from '../transition/ScreenTransition'
 import { Button } from '../ui/Controls'
 import { Stage, stageAsset } from '../ui/Stage'
 import { CameraVideo } from '../ui/Video'
@@ -21,7 +21,7 @@ export function Camera({ stream, status, blockedDevices, retry, ready }: {
   ready: () => void
 }) {
   const level = useMicrophoneLevel(stream)
-  const transition = useSlateTransition()
+  const transition = useScreenTransition()
   const blocked = status === 'blocked'
   const connected = status === 'ready'
   const [starting, setStarting] = useState(false)
@@ -31,7 +31,7 @@ export function Camera({ stream, status, blockedDevices, retry, ready }: {
   if (stream ? level > 0 && !heard : heard) setHeard(!heard)
   const [waited, setWaited] = useState(false)
   useEffect(() => {
-    void preloadSlateAssets()
+    void preloadTransitionAssets('curtain')
   }, [])
   useEffect(() => {
     if (!connected) pending.cancel()
@@ -56,7 +56,7 @@ export function Camera({ stream, status, blockedDevices, retry, ready }: {
 
   function handleReady() {
     if (!connected) return
-    pending.start(transition, ready)
+    pending.start(transition, 'curtain', ready)
   }
 
   return (
