@@ -32,7 +32,7 @@ function Notice({ loading }: { loading: boolean }) {
   return (
     <div className={styles.notice}>
       <h1 role="status">{loading ? '불러오고 있습니다' : '볼 수 없는 주소입니다'}</h1>
-      {!loading && <><p>지워졌거나 잘못된 주소일 수 있습니다.</p><Button onClick={() => navigate('/')}>처음으로</Button></>}
+      {!loading && <><p>지워졌거나 잘못된 주소일 수 있습니다.</p><Button data-sound="back" onClick={() => navigate('/')}>처음으로</Button></>}
     </div>
   )
 }

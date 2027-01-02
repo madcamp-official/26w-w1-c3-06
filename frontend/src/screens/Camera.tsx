@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { scheduleSound } from '../audio/useAudio'
 import { type CameraStatus, useMicrophoneLevel } from '../media/useCamera'
 import { Button } from '../ui/Controls'
 import { Stage, stageAsset } from '../ui/Stage'
@@ -13,6 +15,10 @@ export function Camera({ stream, status, retry, ready }: {
   const level = useMicrophoneLevel(stream)
   const blocked = status === 'blocked'
   const connected = status === 'ready'
+  useEffect(() => {
+    if (status === 'ready') return scheduleSound('cameraReady')
+    if (status === 'blocked') return scheduleSound('cameraBlocked')
+  }, [status])
   return (
     <Stage title="카메라 및 마이크 확인" screen={blocked ? 'camera-blocked' : 'camera'}>
       <h1 className={styles.title}>{blocked ? '카메라를 켜야 시작할 수 있습니다' : '모두 화면에 들어오나요?'}</h1>
@@ -36,7 +42,7 @@ export function Camera({ stream, status, retry, ready }: {
             </div>
           </div>
           <p className={styles.instructions}>{blocked ? '허용한 뒤에 다시 확인해 주세요.' : <>게임이 끝날 때까지 이 자리에서<br />번갈아 연기합니다.</>}</p>
-          {blocked ? <Button tone="violet" onClick={retry}>다시 확인</Button> : <Button tone="violet" disabled={!connected} onClick={ready}>준비 완료</Button>}
+          {blocked ? <Button tone="violet" onClick={retry}>다시 확인</Button> : <Button tone="violet" data-sound="go" disabled={!connected} onClick={ready}>준비 완료</Button>}
         </aside>
       </div>
     </Stage>

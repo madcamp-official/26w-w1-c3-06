@@ -41,10 +41,10 @@ export function Leaderboard({ repository }: { repository: RecordRepository }) {
       <header className={styles.header}>
         <h1>리더보드</h1>
         <div className={styles.tabs} role="group" aria-label="기록 범위">
-          <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>이 컴퓨터</button>
-          <button type="button" aria-pressed={all} onClick={() => setAll(true)}>전체</button>
+          <button type="button" data-sound="tab" aria-pressed={!all} onClick={() => setAll(false)}>이 컴퓨터</button>
+          <button type="button" data-sound="tab" aria-pressed={all} onClick={() => setAll(true)}>전체</button>
         </div>
-        <Button tone="raised" size="compact" onClick={() => navigate({ pathname: '/', search })}>처음으로</Button>
+        <Button tone="raised" size="compact" data-sound="back" onClick={() => navigate({ pathname: '/', search })}>처음으로</Button>
       </header>
       {!games && !failed && <p className={styles.empty} role="status">기록을 불러오고 있습니다.</p>}
       {failed && <p className={styles.empty} role="status">기록을 불러오지 못했습니다.</p>}

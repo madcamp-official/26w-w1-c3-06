@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { audio } from '../audio/player'
 import type { GameRecord } from '../game/machine'
 import { actorResults, standings } from '../game/results'
 import type { ShareService } from '../services/share'
@@ -17,7 +18,7 @@ interface ShareProps {
 }
 
 function Header({ title, back }: { title: string; back: () => void }) {
-  return <header className={styles.header}><h1>{title}</h1><Button size="compact" tone="raised" onClick={back}>뒤로</Button></header>
+  return <header className={styles.header}><h1>{title}</h1><Button size="compact" tone="raised" data-sound="back" onClick={back}>뒤로</Button></header>
 }
 
 function Photo({ photo, label }: { photo: SharePhoto; label: string }) {
@@ -102,7 +103,7 @@ function PhotoShare({ record, back, share, title, photo, file, children }: Share
           <Header title={title} back={back} />
           {children}
           <PhoneCode record={record} photo={photo.blob} share={share} />
-          <Button disabled={!photo.url} onClick={() => { if (photo.url) savePhoto(photo.url, file) }}>이 컴퓨터에 저장</Button>
+          <Button data-sound="success" disabled={!photo.url} onClick={() => { if (photo.url) savePhoto(photo.url, file) }}>이 컴퓨터에 저장</Button>
         </div>
       </div>
     </Stage>
@@ -117,7 +118,7 @@ export function ActorShare({ record, ...props }: ShareProps) {
     <PhotoShare {...props} record={record} title="개인 기록 사진" photo={photo} file={`${name} 배우`}>
       <div className={styles.actors} role="group" aria-label="배우 선택">
         {actorResults(record).map(({ actor, best }) => (
-          <button key={actor.id} type="button" aria-pressed={actor.id === selected} onClick={() => setSelected(actor.id)}>
+          <button key={actor.id} type="button" data-sound="tab" aria-pressed={actor.id === selected} onClick={() => setSelected(actor.id)}>
             <i aria-hidden="true"><SceneVideo label="" scene={best} /></i><span>{actor.name}</span>
           </button>
         ))}
@@ -153,8 +154,10 @@ export function LinkShare({ record, back, share }: ShareProps) {
     try {
       setAddress(await share.publishGame(record.id))
       setState('idle')
+      audio.play('success')
     } catch {
       setState('failed')
+      audio.play('fail')
     }
   }
 
@@ -173,7 +176,12 @@ export function LinkShare({ record, back, share }: ShareProps) {
             <h2 role="status">링크를 만들었습니다</h2>
             <div><QrCode text={address} label="게임 기록으로 연결되는 QR 코드" /></div>
             <input ref={setField} readOnly value={address.replace(/^https?:\/\//, '')} aria-label="링크 주소" onFocus={event => event.currentTarget.select()} />
-            <Button tone="violet" onClick={() => { void copy(address, field).then(done => setNotice(done ? '링크를 복사했습니다' : '주소를 직접 복사해 주세요')) }}>링크 복사</Button>
+            <Button tone="violet" data-sound="none" onClick={() => {
+              void copy(address, field).then(done => {
+                audio.play(done ? 'success' : 'fail')
+                setNotice(done ? '링크를 복사했습니다' : '주소를 직접 복사해 주세요')
+              })
+            }}>링크 복사</Button>
             <p role="status">{notice}</p>
           </section>
         ) : (

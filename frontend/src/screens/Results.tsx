@@ -66,7 +66,7 @@ export function Results({ record, next, save, retry }: {
           {save === 'failed' && <Button size="compact" onClick={retry}>다시 시도</Button>}
         </div>
         {actorResults(record).map(result => <ActorCard key={result.actor.id} result={result} />)}
-        <footer><Button onClick={next}>종합 1위 보기</Button></footer>
+        <footer><Button data-sound="none" onClick={next}>종합 1위 보기</Button></footer>
       </div>
     </Stage>
   )

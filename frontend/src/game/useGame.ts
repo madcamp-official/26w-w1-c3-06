@@ -1,4 +1,5 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { audio } from '../audio/player'
 import { recordScene } from '../media/recording'
 import { type RecordRepository, saveOnce } from '../services/records'
 import { rateScene, type ScoringService } from '../services/scoring'
@@ -58,10 +59,19 @@ export function useGame(
     }
   }, [end, phase.kind])
 
+  useLayoutEffect(() => {
+    const recording = phase.kind === 'record'
+    audio.setRecording(recording)
+    return () => {
+      if (recording) audio.setRecording(false)
+    }
+  }, [phase.kind])
+
   useEffect(() => {
     if (phase.kind !== 'record' || !draw || end === null) return
     const signal = session.current?.signal
     if (!signal) return
+    audio.setRecording(true)
     let active = true
     const recorder = recordScene(camera.current)
     const transition = window.setTimeout(async () => {
