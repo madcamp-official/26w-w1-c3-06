@@ -67,6 +67,11 @@ export const emotions: readonly Emotion[] = [
   { id: 56, name: '공포영화 귀신', category: '캐릭터', color: '#C9F2EE' },
   { id: 57, name: '아이돌 엔딩 요정', category: '캐릭터', color: '#B79CFF' },
   { id: 58, name: '홈쇼핑 쇼호스트', category: '캐릭터', color: '#00C9A4' },
+  // Added after the Figma catalog, with artwork drawn in the same style.
+  { id: 59, name: '애절', category: '슬픔·놀람·당황', color: '#8FA6F5' },
+  { id: 60, name: 'MZ', category: '캐릭터', color: '#5CEBC0' },
+  { id: 61, name: '군인', category: '캐릭터', color: '#A9B86A' },
+  { id: 62, name: '재벌', category: '캐릭터', color: '#E0B83C' },
 ]
 
 export function emotionIcon(emotion: Emotion): string {
