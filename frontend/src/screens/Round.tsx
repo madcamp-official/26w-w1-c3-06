@@ -2,6 +2,8 @@ import type { CSSProperties } from 'react'
 import { emotionIcon, type Emotion } from '../game/emotions'
 import { currentActor, duration, orderForRound, roundScenes, type Actor, type Game } from '../game/machine'
 import { rank, sceneScore } from '../game/results'
+import type { CameraStatus } from '../media/useCamera'
+import { Button } from '../ui/Controls'
 import { NumberArt, Stage, stageInk } from '../ui/Stage'
 import { CameraVideo, SceneVideo } from '../ui/Video'
 import styles from './Round.module.css'
@@ -9,14 +11,14 @@ import styles from './Round.module.css'
 function Order({ actors, turn, phase }: {
   actors: readonly Actor[]
   turn: number
-  phase: 'intro' | 'record' | 'next'
+  phase: 'intro' | 'record' | 'next' | 'retake'
 }) {
   return (
     <ol className={`${styles.order} ${phase === 'intro' ? styles.horizontal : ''}`}>
       {actors.map((actor, index) => (
         <li key={actor.id} data-current={phase === 'intro' || index === turn} aria-current={index === turn ? 'step' : undefined}>
           <strong>{actor.name}</strong>
-          <span>{phase === 'intro' ? `${index + 1}번째` : index < turn ? '완료' : index === turn ? phase === 'record' ? '연기 중' : '다음' : phase === 'record' && index === turn + 1 ? '다음' : `${index + 1}번째`}</span>
+          <span>{phase === 'intro' ? `${index + 1}번째` : index < turn ? '완료' : index === turn ? phase === 'record' ? '연기 중' : phase === 'retake' ? '다시' : '다음' : phase === 'record' && index === turn + 1 ? '다음' : `${index + 1}번째`}</span>
         </li>
       ))}
     </ol>
@@ -46,11 +48,17 @@ function RoundHeader({ line, emotions, round }: { line: string; emotions: readon
   )
 }
 
-export function RoundScreen({ game, stream, seconds, remaining }: {
+export function RoundScreen({ game, stream, status, seconds, remaining, reconnect, retake, skip }: {
   game: Game
   stream: MediaStream | null
+  status: CameraStatus
   seconds: number
   remaining: number
+  reconnect: () => void
+  /** Films the current take again. */
+  retake: () => void
+  /** Goes on with zero points for the current take. */
+  skip: () => void
 }) {
   const { draw, phase, round, turn, actors } = game
   if (!draw) return null
@@ -67,6 +75,26 @@ export function RoundScreen({ game, stream, seconds, remaining }: {
         <img className={styles.bigEmotion} src={emotionIcon(emotion)} alt="" />
         <p className={styles.first}>{round > 0 ? '이번에는 ' : ''}{actor.name}부터 시작합니다</p>
         <Order actors={order} turn={0} phase="intro" />
+      </Stage>
+    )
+  }
+  if (phase.kind === 'retake') {
+    const connected = status === 'ready'
+    return (
+      <Stage title="다시 찍기" screen="retake">
+        {header}
+        <div className={styles.take}>
+          <div className={`${styles.camera} ${styles.nextCamera}`}>
+            <CameraVideo stream={stream} />
+            <div className={`${styles.nextActor} ${styles.retake}`}>
+              <p>녹화하지 못했습니다</p><strong>{actor.name}</strong>
+              <span>{connected ? '같은 감정으로 다시 찍어 주세요' : status === 'loading' ? '카메라를 연결하고 있습니다' : '카메라 연결을 확인해 주세요'}</span>
+              <Button tone="violet" disabled={status === 'loading'} onClick={connected ? retake : reconnect}>{connected ? '다시 찍기' : '카메라 다시 연결'}</Button>
+              <Button tone="light" size="compact" onClick={skip}>0점으로 넘어가기</Button>
+            </div>
+          </div>
+        </div>
+        <Order actors={order} turn={turn} phase="retake" />
       </Stage>
     )
   }

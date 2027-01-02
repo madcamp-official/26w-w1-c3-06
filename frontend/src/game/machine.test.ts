@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { drawGame } from './draw'
-import { createGame, currentActor, deadline, duration, failedRating, gameReducer, orderForRound, pendingRecord, type Actor, type Game } from './machine'
+import { createGame, currentActor, deadline, duration, failedRating, gameReducer, skippedRating, orderForRound, pendingRecord, type Actor, type Game } from './machine'
 import { actorResults, rank, sceneScore } from './results'
 
 const video = new Blob(['sample'], { type: 'video/webm' })
@@ -61,20 +61,39 @@ describe('game flow', () => {
     expect(pendingRecord(gameReducer(game, { type: 'saved', ok: true }))).toBeNull()
   })
 
-  it('waits for late ratings only after recording and advances after failed capture or scoring', () => {
+  it('waits for late ratings only after recording and advances after a skipped take or failed scoring', () => {
     let game = advance(opened(3))
     game = advance(recorded(game))
     const previous = game
     game = rated(game, '0', 88)
     expect(game.phase).toBe(previous.phase)
-    game = advance(recorded(game, null))
+    game = advance(gameReducer(recorded(game, null), { type: 'skip', now: 0 }))
     game = recorded(game)
     expect(game.phase.kind).toBe('scoring')
     expect(advance(game)).toBe(game)
-    expect(game.scenes[1].rating).toEqual(failedRating)
+    expect(game.scenes[1]).toMatchObject({ video: null, rating: skippedRating })
     game = gameReducer(game, { type: 'rated', round: 0, actorId: '2', rating: failedRating })
     expect(advance(game).phase.kind).toBe('review')
     expect(rank(game.scenes, sceneScore).map(row => row.place)).toEqual([1, 2, 2])
+  })
+
+  it('repeats the same take after a lost recording and keeps exactly one scene for it', () => {
+    let game = advance(recorded(advance(opened(2))))
+    const actor = currentActor(game)
+    const before = game.scenes
+    for (const lost of [recorded(game, null), gameReducer(game, { type: 'interrupted' })]) {
+      expect(lost.phase.kind).toBe('retake')
+      expect(lost.scenes).toBe(before)
+      expect(currentActor(lost)).toBe(actor)
+      expect(advance(lost)).toBe(lost)
+      expect(recorded(lost)).toBe(lost)
+    }
+    game = gameReducer(recorded(game, null), { type: 'retake', now: 50 })
+    expect(game.phase).toEqual({ kind: 'next', since: 50 })
+    game = recorded(advance(game))
+    expect(game.scenes.filter(scene => scene.actorId === actor.id)).toHaveLength(1)
+    expect(game.phase.kind).toBe('scoring')
+    for (const type of ['retake', 'skip'] as const) expect(gameReducer(game, { type, now: 60 })).toBe(game)
   })
 
   it('uses stable competition ranks for ties', () => {

@@ -67,11 +67,10 @@ export function useGame(
       const { video, lengthMs } = await recorder.finish()
       if (!active || signal.aborted) return
       dispatch({ type: 'recorded', round, turn, video, lengthMs, now: performance.now() })
+      if (!video) return
       const take = { gameId: id, actorId: actor.id, round, line: draw.line, emotion: draw.emotions[round] }
-      if (video) {
-        const rating = await rateScene(scoring, { ...take, video }, signal)
-        if (!signal.aborted) dispatch({ type: 'rated', round, actorId: actor.id, rating })
-      } else void scoring.missing?.(take).catch(() => undefined)
+      const rating = await rateScene(scoring, { ...take, video }, signal)
+      if (!signal.aborted) dispatch({ type: 'rated', round, actorId: actor.id, rating })
     }, Math.max(0, Math.ceil(end - performance.now())))
     return () => {
       active = false
@@ -79,6 +78,17 @@ export function useGame(
       recorder.cancel()
     }
   }, [actor.id, draw, end, id, phase.kind, round, scoring, turn])
+
+  // A camera that disappears during a take cannot give a usable recording.
+  useEffect(() => {
+    if (phase.kind === 'record' && !stream) dispatch({ type: 'interrupted' })
+  }, [phase.kind, stream])
+
+  function skipTake() {
+    if (!draw || phase.kind !== 'retake') return
+    dispatch({ type: 'skip', now: performance.now() })
+    void scoring.missing?.({ gameId: id, actorId: actor.id, round, line: draw.line, emotion: draw.emotions[round] }).catch(() => undefined)
+  }
 
   useEffect(() => {
     if (phase.kind === 'scoring') dispatch({ type: 'tick', now: performance.now(), wallTime: Date.now() })
@@ -96,5 +106,5 @@ export function useGame(
   }, [game, save])
 
   const remaining = end === null ? 0 : Math.max(0, end - Math.max(now, 'since' in phase ? phase.since : now))
-  return { game, dispatch, unreachable, remaining, seconds: Math.max(1, Math.ceil(remaining / 1000)) }
+  return { game, dispatch, skipTake, unreachable, remaining, seconds: Math.max(1, Math.ceil(remaining / 1000)) }
 }

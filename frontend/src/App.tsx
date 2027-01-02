@@ -61,14 +61,14 @@ function GameSession(props: GameSessionProps) {
     return <Camera stream={stream} status={status} retry={() => { void connect() }}
       ready={() => navigate({ pathname: drawPath, search })} />
   }
-  return <Play {...props} stream={stream} stop={stop} />
+  return <Play {...props} stream={stream} status={status} connect={connect} stop={stop} />
 }
 
-function Play({ session, again, home, stream, stop }: GameSessionProps & { stream: MediaStream | null; stop: () => void }) {
+function Play({ session, again, home, stream, status, connect, stop }: GameSessionProps & Pick<ReturnType<typeof useCamera>, 'stream' | 'status' | 'connect' | 'stop'>) {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const [gameId] = useState(() => crypto.randomUUID())
-  const { game, dispatch, remaining, seconds, unreachable } = useGame(gameId, session.actors, stream, services.scoring, services.records)
+  const { game, dispatch, skipTake, remaining, seconds, unreachable } = useGame(gameId, session.actors, stream, services.scoring, services.records)
   const phase = game.phase
 
   useEffect(() => {
@@ -97,7 +97,8 @@ function Play({ session, again, home, stream, stop }: GameSessionProps & { strea
       {unreachable && <p className="service-notice" role="alert">서버에 연결하지 못했습니다. 이 게임은 점수와 기록이 남지 않을 수 있습니다.</p>}
       {destination === drawPath ? <DrawScreen game={game} seconds={seconds} connected={stream !== null} spin={() => {
         dispatch({ type: 'draw', draw: dealGame(), now: performance.now() })
-      }} /> : <RoundScreen game={game} stream={stream} seconds={seconds} remaining={remaining} />}
+      }} /> : <RoundScreen game={game} stream={stream} seconds={seconds} remaining={remaining}
+        status={status} reconnect={() => { void connect() }} retake={() => dispatch({ type: 'retake', now: performance.now() })} skip={skipTake} />}
     </>
   }
   if (record) {
