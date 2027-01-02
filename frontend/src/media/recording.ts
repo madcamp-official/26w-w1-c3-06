@@ -1,5 +1,3 @@
-import { fixWebmDuration } from '@fix-webm-duration/fix'
-
 const mimeTypes = [
   'video/webm;codecs=vp8,opus',
   'video/webm;codecs=vp9,opus',
@@ -19,6 +17,7 @@ export function recordScene(stream: MediaStream | null): {
   const started = performance.now()
   const chunks: Blob[] = []
   let recorder: MediaRecorder | undefined
+  let remuxer: Promise<typeof import('./remuxWebm')> | undefined
   let settle: (video: Blob | null) => void = () => undefined
   const recorded = new Promise<Blob | null>(resolve => { settle = resolve })
   try {
@@ -35,6 +34,10 @@ export function recordScene(stream: MediaStream | null): {
       active.onerror = () => settle(null)
       active.start(250)
       recorder = active
+      if ((active.mimeType || mimeType || '').startsWith('video/webm')) {
+        remuxer = import('./remuxWebm')
+        void remuxer.catch(() => undefined)
+      }
     } else {
       settle(null)
     }
@@ -59,7 +62,8 @@ export function recordScene(stream: MediaStream | null): {
       clearTimeout(limit)
       if (video?.type.startsWith('video/webm')) {
         try {
-          video = await fixWebmDuration(video, lengthMs, { logger: false })
+          const { remuxWebm } = await (remuxer ?? import('./remuxWebm'))
+          video = await remuxWebm(video)
         } catch {
           // The playback component can still play the original stream.
         }
