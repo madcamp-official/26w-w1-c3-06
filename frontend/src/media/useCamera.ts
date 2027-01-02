@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { type BlockedDevices, endedDevices, findBlockedDevices } from './devices'
 
 interface Camera {
   stream: MediaStream
@@ -21,8 +22,11 @@ async function requestCamera(): Promise<Camera> {
 
 export type CameraStatus = 'idle' | 'loading' | 'ready' | 'blocked'
 
+const noneBlocked: BlockedDevices = { camera: false, microphone: false }
+
 export function useCamera() {
   const [status, setStatus] = useState<CameraStatus>('idle')
+  const [blocked, setBlocked] = useState(noneBlocked)
   const [stream, setStream] = useState<MediaStream | null>(null)
   const current = useRef<Camera | null>(null)
   const version = useRef(0)
@@ -43,6 +47,7 @@ export function useCamera() {
     release()
     const attempt = version.current
     setStream(null)
+    setBlocked(noneBlocked)
     setStatus('loading')
     try {
       const camera = await requestCamera()
@@ -53,6 +58,8 @@ export function useCamera() {
       current.current = camera
       const disconnected = () => {
         if (version.current !== attempt) return
+        // Releasing stops every track, so note which one ended first.
+        setBlocked(endedDevices(camera.stream))
         release()
         setStream(null)
         setStatus('blocked')
@@ -65,12 +72,16 @@ export function useCamera() {
       setStream(camera.stream)
       setStatus('ready')
     } catch {
-      if (version.current === attempt) setStatus('blocked')
+      if (version.current !== attempt) return
+      const devices = fakeCameraMode ? { camera: true, microphone: true } : await findBlockedDevices()
+      if (version.current !== attempt) return
+      setBlocked(devices)
+      setStatus('blocked')
     }
   }, [release])
 
   useEffect(() => release, [release])
-  return { stream, status, connect, stop }
+  return { stream, status, blocked, connect, stop }
 }
 
 export function useMicrophoneLevel(stream: MediaStream | null) {
